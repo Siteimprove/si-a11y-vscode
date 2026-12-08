@@ -4,10 +4,10 @@ import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
 import {
   readComponentMetadata
-} from "./engine-ZXGCQYJU.js";
+} from "./engine-SXOSYDMR.js";
 import {
   projectRootFor
-} from "./engine-PXOTADNK.js";
+} from "./engine-72DELKHO.js";
 import {
   parse
 } from "./engine-AJX6UXP2.js";

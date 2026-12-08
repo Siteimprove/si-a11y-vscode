@@ -99,7 +99,7 @@ import {
   hasAttr,
   openingTag,
   textOf
-} from "./engine-KSRVXZRP.js";
+} from "./engine-7I5WY3MU.js";
 import {
   CONTROLS_INTERACTIVE,
   HREF_INTERACTIVE,
@@ -107,7 +107,7 @@ import {
   POINTER_HANDLER_ATTRS,
   UNRESOLVED_ATTR,
   __export
-} from "./engine-G6RXN2QD.js";
+} from "./engine-5TXKFHTJ.js";
 
 // src/coverage.js
 import { realpathSync } from "node:fs";
@@ -36323,6 +36323,26 @@ function definitePx(style, property15) {
     return null;
   }
 }
+function isClippedToNothing(style) {
+  try {
+    const clip = style.computed("clip").value.toJSON();
+    const r = clip.type === "shape" && clip.shape?.kind === "rectangle" ? clip.shape : null;
+    if (r !== null) {
+      const sides2 = [r.top, r.right, r.bottom, r.left];
+      if (sides2.every((s) => s?.type === "length" && s.unit === "px") && (r.right.value <= r.left.value || r.bottom.value <= r.top.value)) {
+        return true;
+      }
+    }
+    const path = style.computed("clip-path").value.toJSON();
+    const offsets = path.type === "shape" && path.shape?.kind === "inset" ? path.shape.offsets : null;
+    if (Array.isArray(offsets) && offsets.length === 4) {
+      const whole = (a, b) => a?.type === "percentage" && b?.type === "percentage" && a.value + b.value >= 1;
+      if (whole(offsets[0], offsets[2]) || whole(offsets[1], offsets[3])) return true;
+    }
+  } catch {
+  }
+  return false;
+}
 var ABSOLUTE_UNITS_IN_PX = {
   px: 1,
   pt: 4 / 3,
@@ -36393,6 +36413,7 @@ function targetSize(document) {
       if (flat.includes('"none"')) continue;
     } catch {
     }
+    if (isClippedToNothing(style)) continue;
     const width = resolveDimension(style, "width");
     const height = resolveDimension(style, "height");
     if (width.kind === "absent" || height.kind === "absent") continue;
@@ -36669,6 +36690,7 @@ function unmeasuredTargets(document) {
       if (JSON.stringify(style.computed("display").value.toJSON()).includes('"none"')) continue;
     } catch {
     }
+    if (isClippedToNothing(style)) continue;
     if (resolveDimension(style, "width").kind !== "absent" && resolveDimension(style, "height").kind !== "absent") continue;
     if (inlineInText(el)) continue;
     out.push(el);

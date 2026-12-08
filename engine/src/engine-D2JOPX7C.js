@@ -6,7 +6,7 @@ import {
   DYNAMIC_TEXT,
   VOID_ELEMENTS,
   escapeText
-} from "./engine-G6RXN2QD.js";
+} from "./engine-5TXKFHTJ.js";
 
 // src/frameworks/shared.js
 var MAX_EXPRESSION = 80;

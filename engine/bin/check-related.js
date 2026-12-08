@@ -8,16 +8,16 @@ import {
 } from "../src/engine-P7XRTVGJ.js";
 import {
   relatedMarkup
-} from "../src/engine-E5BEJLSO.js";
-import "../src/engine-ZXGCQYJU.js";
-import "../src/engine-XFAMNJ4K.js";
+} from "../src/engine-7QHMNQ6B.js";
+import "../src/engine-SXOSYDMR.js";
+import "../src/engine-BCZWJKZC.js";
 import {
   projectRootFor
-} from "../src/engine-PXOTADNK.js";
+} from "../src/engine-72DELKHO.js";
 import "../src/engine-AJX6UXP2.js";
-import "../src/engine-J6OIOHIW.js";
+import "../src/engine-D2JOPX7C.js";
 import "../src/engine-O5JLHGAJ.js";
-import "../src/engine-G6RXN2QD.js";
+import "../src/engine-5TXKFHTJ.js";
 
 // bin/check-related.js
 import { existsSync } from "node:fs";
@@ -60,7 +60,7 @@ for (const raw of args) {
 }
 if (toCheck.size === 0) {
   if (jsonMode) {
-    const { SCHEMA_VERSION } = await import("../src/engine-J7A3F4K7.js");
+    const { SCHEMA_VERSION } = await import("../src/engine-OQODWYA4.js");
     process.stdout.write(`${JSON.stringify(emptyReport(decisions.join(" "), SCHEMA_VERSION), null, 2)}
 `);
   }

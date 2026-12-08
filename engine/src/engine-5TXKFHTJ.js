@@ -64,10 +64,22 @@ var NAME = Object.freeze(
   {
     /** a spread / object bind: any attribute at all may be present at runtime */
     SPREAD: "spread",
+    /**
+     * a JSX spread shown to be react-hook-form's `register(...)`: name, disabled,
+     * required, min, max, minlength, maxlength and pattern may be present; id,
+     * role, type, title, placeholder and aria-* are not, so it is no name source
+     */
+    REGISTER_SPREAD: "register-spread",
     /** with KIND.TEXT: interpolation, innerHTML, v-text, v-html, {@html} — all of them */
     TEXT: "text",
     /** with KIND.REPEAT: header cells rendered from a list of unknown length */
-    TH: "th"
+    TH: "th",
+    /**
+     * with KIND.ELEMENT: an expression child the source proves is an element or
+     * component, not text (`{item.icon}` over a literal array of `icon: <Icon />`);
+     * the text placeholder that stands in for it is not text for 1.4.3
+     */
+    CHILD: "child"
   }
 );
 var COMPONENT_ATTR = "data-si-component";
@@ -339,7 +351,7 @@ function element(name, attrs, unresolved, children = "") {
       if (u.kind !== KIND.ATTRIBUTE && u.kind !== KIND.CLASS) continue;
       const attr = u.kind === KIND.CLASS ? "class" : u.name;
       if (attr in attrs) continue;
-      if (attr === NAME.SPREAD) continue;
+      if (attr === NAME.SPREAD || attr === NAME.REGISTER_SPREAD) continue;
       if (!/^[A-Za-z_:][-A-Za-z0-9_:.]*$/.test(attr)) continue;
       if (NEVER_PLACEHOLDER.has(attr.toLowerCase())) continue;
       parts.push(`${attr}="${DYNAMIC_ATTR}"`);

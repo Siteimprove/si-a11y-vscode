@@ -20,7 +20,7 @@ export type UnresolvedKind = "attribute" | "text" | "element" | "class" | "repea
  * values of contract.js NAME. component.js strikes criteria and demotes failures
  * on exactly these.
  */
-export type ReservedName = "spread" | "text" | "th";
+export type ReservedName = "spread" | "register-spread" | "text" | "th" | "child";
 
 /**
  * What every Unresolved entry carries whatever its kind. `property` is set only
@@ -44,7 +44,8 @@ interface UnresolvedBase {
 
 /**
  * An attribute whose value is a runtime expression. `name` is the HTML attribute
- * (`alt`, `aria-label`, `style`), NAME.SPREAD for a spread or object bind, or
+ * (`alt`, `aria-label`, `style`), NAME.SPREAD for a spread or object bind,
+ * NAME.REGISTER_SPREAD for a JSX spread of react-hook-form's `register(...)`, or
  * Angular's bracketed `[hidden]` / `[inert]` for a suppressive attribute that is
  * deliberately not emitted.
  */
@@ -67,7 +68,9 @@ export interface UnresolvedText extends UnresolvedBase {
  * The element itself is unknown; `name` is the component or construct: a
  * capitalised or dashed component name, `slot`, `component` (Vue `<component
  * :is>`), `svelte:element`, Svelte's render block, `ng-content`, a JSX const
- * holding JSX, or `hidden` / `inert` when JSX sets one at runtime.
+ * holding JSX, `hidden` / `inert` when JSX sets one at runtime, or NAME.CHILD
+ * for an expression child the source proves is an element and not text, where
+ * the text placeholder stands in for an element.
  */
 export interface UnresolvedElement extends UnresolvedBase {
   kind: "element";

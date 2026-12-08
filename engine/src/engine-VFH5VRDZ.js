@@ -4,7 +4,7 @@ import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
 import {
   classAttribute
-} from "./engine-QO3UXO3A.js";
+} from "./engine-HXA3EBU5.js";
 import {
   PARSE_OPTIONS,
   collectImports,
@@ -25,14 +25,14 @@ import {
   unresolve,
   unwrap,
   walk
-} from "./engine-XFAMNJ4K.js";
+} from "./engine-BCZWJKZC.js";
 import {
   repositoryRootFor
-} from "./engine-PXOTADNK.js";
+} from "./engine-72DELKHO.js";
 import {
   createNotes,
   errorMessage
-} from "./engine-J6OIOHIW.js";
+} from "./engine-D2JOPX7C.js";
 import {
   cleanAbsolute,
   fileInsideRoot,
@@ -54,7 +54,7 @@ import {
   element,
   escapeText,
   handlerAttribute
-} from "./engine-G6RXN2QD.js";
+} from "./engine-5TXKFHTJ.js";
 
 // src/frameworks/jsx.js
 var import_parser2 = __toESM(require_lib(), 1);
@@ -388,6 +388,335 @@ function repeatedJsx(expr, ctx, sink) {
   return { nodes: mapped, count };
 }
 
+// src/frameworks/jsx/motion.js
+var MOTION_PACKAGES = /* @__PURE__ */ new Set(["framer-motion", "motion/react"]);
+var MOTION_EXPORTS = /* @__PURE__ */ new Set(["motion", "m"]);
+function isMotionImport(ast, local) {
+  for (const stmt of ast.program?.body ?? []) {
+    if (stmt.type !== "ImportDeclaration" || !MOTION_PACKAGES.has(stmt.source?.value)) continue;
+    for (const s of stmt.specifiers) {
+      if (s.type !== "ImportSpecifier" || s.local.name !== local) continue;
+      const imported = s.imported.type === "Identifier" ? s.imported.name : s.imported.value;
+      if (MOTION_EXPORTS.has(imported)) return true;
+    }
+  }
+  return false;
+}
+function literalOpacity(attributes, prop) {
+  let attr;
+  for (const a of attributes) {
+    if (a.type === "JSXAttribute" && a.name.type === "JSXIdentifier" && a.name.name === prop) attr = a;
+  }
+  if (attr === void 0) return null;
+  if (attr.value?.type !== "JSXExpressionContainer") return void 0;
+  const object = unwrap(attr.value.expression);
+  if (!object || object.type !== "ObjectExpression") return void 0;
+  let opacity = null;
+  for (const p of object.properties) {
+    if (p.type !== "ObjectProperty" || p.computed) return void 0;
+    const key = p.key.type === "Identifier" ? p.key.name : p.key.type === "StringLiteral" ? p.key.value : void 0;
+    if (key === void 0) return void 0;
+    if (key !== "opacity") continue;
+    const value = unwrap(p.value);
+    opacity = value?.type === "NumericLiteral" ? value.value : void 0;
+  }
+  return opacity;
+}
+var partial = (x) => typeof x === "number" && x > 0 && x < 1;
+function motionRestingOpacity(name, attributes, ctx) {
+  if (!isMotionImport(ctx.ast, name.slice(0, name.indexOf(".")))) return null;
+  if (attributes.some((a) => a.type === "JSXSpreadAttribute")) return null;
+  const animate = literalOpacity(attributes, "animate");
+  const whileInView = literalOpacity(attributes, "whileInView");
+  if (animate === void 0 || whileInView === void 0) return null;
+  if (typeof animate === "number") {
+    return partial(animate) ? { opacity: animate, prop: "animate", until: "it is the state the element rests in" } : null;
+  }
+  const initial = literalOpacity(attributes, "initial");
+  if (typeof initial !== "number" || !partial(initial)) return null;
+  return {
+    opacity: initial,
+    prop: "initial",
+    until: whileInView === null ? "no literal `animate` opacity replaces it" : "it holds until the element scrolls into view (`whileInView`)"
+  };
+}
+
+// src/frameworks/jsx/register.js
+var MODULE = "react-hook-form";
+var HOOKS = /* @__PURE__ */ new Set(["useForm", "useFormContext"]);
+var METHOD = "register";
+var hooksByFile = /* @__PURE__ */ new WeakMap();
+function importedHooks(ast) {
+  const known = hooksByFile.get(ast);
+  if (known !== void 0) return known;
+  const names = /* @__PURE__ */ new Set();
+  for (const stmt of ast.program?.body ?? []) {
+    if (stmt.type !== "ImportDeclaration" || stmt.source?.value !== MODULE || stmt.importKind === "type") continue;
+    for (const s of stmt.specifiers ?? []) {
+      if (s.type !== "ImportSpecifier" || s.importKind === "type") continue;
+      const imported = s.imported.type === "Identifier" ? s.imported.name : s.imported.value;
+      if (HOOKS.has(imported)) names.add(s.local.name);
+    }
+  }
+  hooksByFile.set(ast, names);
+  return names;
+}
+function binds(pattern, name) {
+  if (!pattern) return false;
+  switch (pattern.type) {
+    case "Identifier":
+      return pattern.name === name;
+    case "ObjectPattern":
+      return pattern.properties.some((p) => binds(p.type === "RestElement" ? p.argument : p.value, name));
+    case "ArrayPattern":
+      return pattern.elements.some((e) => binds(e, name));
+    case "AssignmentPattern":
+      return binds(pattern.left, name);
+    case "RestElement":
+      return binds(pattern.argument, name);
+    case "TSParameterProperty":
+      return binds(pattern.parameter, name);
+    default:
+      return false;
+  }
+}
+function bindingsIn(fn, name) {
+  const out = [];
+  const other = () => out.push({ declarator: null, isConst: false });
+  for (const p of fn.params ?? []) if (binds(p, name)) other();
+  if (fn.type !== "ArrowFunctionExpression" && fn.id?.name === name) other();
+  walk(fn.body, (node) => {
+    if (/Function/.test(node.type)) {
+      if (node.type === "FunctionDeclaration" && node.id?.name === name) other();
+      return false;
+    }
+    if (node.type === "ObjectMethod" || node.type === "ClassMethod" || node.type === "ClassPrivateMethod") {
+      for (const p of node.params ?? []) if (binds(p, name)) other();
+    } else if (node.type === "VariableDeclaration") {
+      for (const d of node.declarations ?? []) {
+        if (binds(d.id, name)) out.push({ declarator: d, isConst: node.kind === "const" });
+      }
+    } else if (node.type === "ClassDeclaration" && node.id?.name === name) {
+      other();
+    } else if (node.type === "CatchClause" && binds(node.param, name)) {
+      other();
+    }
+    return true;
+  });
+  return out;
+}
+function resolveBinding(name, fns) {
+  for (let i = fns.length - 1; i >= 0; i -= 1) {
+    const found = bindingsIn(fns[i], name);
+    if (found.length === 0) continue;
+    if (found.length > 1) return null;
+    return { ...found[0], fns: fns.slice(0, i + 1) };
+  }
+  return void 0;
+}
+function isHookCall(init, fns, ast) {
+  const call = unwrap(init);
+  if (!call || call.type !== "CallExpression") return false;
+  const callee = unwrap(call.callee);
+  if (!callee || callee.type !== "Identifier") return false;
+  return importedHooks(ast).has(callee.name) && resolveBinding(callee.name, fns) === void 0;
+}
+function isFormObject(name, fns, ast) {
+  const b = resolveBinding(name, fns);
+  if (!b || b.declarator === null || !b.isConst) return false;
+  return b.declarator.id.type === "Identifier" && isHookCall(b.declarator.init, b.fns, ast);
+}
+function isRegisterFunction(name, fns, ast) {
+  const b = resolveBinding(name, fns);
+  if (!b || b.declarator === null || !b.isConst) return false;
+  const { id, init } = b.declarator;
+  if (id.type !== "ObjectPattern") return false;
+  const taken = id.properties.some(
+    (p) => p.type === "ObjectProperty" && !p.computed && (p.key.type === "Identifier" && p.key.name === METHOD || p.key.type === "StringLiteral" && p.key.value === METHOD) && p.value.type === "Identifier" && p.value.name === name
+  );
+  if (!taken) return false;
+  if (isHookCall(init, b.fns, ast)) return true;
+  const source = unwrap(init);
+  return source?.type === "Identifier" && isFormObject(source.name, b.fns, ast);
+}
+function isHookFormRegisterSpread(attr, ctx) {
+  if (importedHooks(ctx.ast).size === 0) return false;
+  const call = unwrap(attr.argument);
+  if (!call || call.type !== "CallExpression") return false;
+  const el = ctx.elementStack.at(-1);
+  const fns = (el !== void 0 ? ctx.fnStack.get(el) : void 0) ?? [];
+  const callee = unwrap(call.callee);
+  if (!callee) return false;
+  if (callee.type === "Identifier") return isRegisterFunction(callee.name, fns, ctx.ast);
+  if (callee.type !== "MemberExpression" || callee.computed) return false;
+  if (callee.property.type !== "Identifier" || callee.property.name !== METHOD) return false;
+  const object = unwrap(callee.object);
+  return object?.type === "Identifier" && isFormObject(object.name, fns, ctx.ast);
+}
+
+// src/frameworks/jsx/renders.js
+var ELEMENT_FACTORIES = /* @__PURE__ */ new Set(["createElement", "cloneElement"]);
+function isTextlessElement(value) {
+  const n = unwrap(value);
+  if (!n) return false;
+  switch (n.type) {
+    case "JSXElement":
+    case "JSXFragment":
+      return n.children.every(
+        (c) => c.type === "JSXText" && normaliseJsxText(c.value).trim() === "" || c.type === "JSXExpressionContainer" && c.expression.type === "JSXEmptyExpression" || (c.type === "JSXElement" || c.type === "JSXFragment") && isTextlessElement(c)
+      );
+    case "ConditionalExpression":
+      return isTextlessElement(n.consequent) && isTextlessElement(n.alternate);
+    case "CallExpression": {
+      const callee = unwrap(n.callee);
+      const fn = callee?.type === "Identifier" ? callee.name : callee?.type === "MemberExpression" && !callee.computed && callee.property.type === "Identifier" ? callee.property.name : "";
+      if (!ELEMENT_FACTORIES.has(fn) || n.arguments.length < 1 || n.arguments.length > 2) return false;
+      const props = unwrap(n.arguments[1]);
+      if (!props || props.type === "NullLiteral") return true;
+      return props.type === "ObjectExpression" && props.properties.every((p) => p.type === "ObjectProperty" && keyOf(p) !== "children" && keyOf(p) !== null);
+    }
+    default:
+      return false;
+  }
+}
+function keyOf(prop) {
+  if (prop.computed) return null;
+  if (prop.key.type === "Identifier") return prop.key.name;
+  if (prop.key.type === "StringLiteral") return prop.key.value;
+  return null;
+}
+function propertyOf(object, name) {
+  const o = unwrap(object);
+  if (o?.type !== "ObjectExpression") return null;
+  let value = null;
+  for (const p of o.properties) {
+    if (p.type !== "ObjectProperty" || keyOf(p) === null) return null;
+    if (keyOf(p) === name) value = p.value;
+  }
+  return value;
+}
+function paramBindings(fn) {
+  const out = /* @__PURE__ */ new Map();
+  fn.params.forEach((param, index) => {
+    if (param.type === "Identifier") {
+      out.set(param.name, { index, property: null });
+    } else if (param.type === "ObjectPattern") {
+      for (const p of param.properties) {
+        const key = p.type === "ObjectProperty" ? keyOf(p) : null;
+        const local = p.type === "ObjectProperty" ? p.value : p.argument;
+        if (local.type === "Identifier") out.set(local.name, key === null ? null : { index, property: key });
+        else walk(local, (n) => n.type === "Identifier" ? void out.set(n.name, null) : true);
+      }
+    } else {
+      walk(param, (n) => n.type === "Identifier" ? void out.set(n.name, null) : true);
+    }
+  });
+  return out;
+}
+function declaredIn(name, scope) {
+  let found;
+  walk(scope, (node) => {
+    if (found !== void 0) return false;
+    if (node !== scope && /Function/.test(node.type)) return false;
+    if (node.type !== "VariableDeclaration") return true;
+    for (const d of node.declarations) {
+      if (d.id.type === "Identifier") {
+        if (d.id.name === name) found = node.kind === "const" && d.init ? d.init : null;
+      } else {
+        walk(d.id, (n) => {
+          if (n.type === "Identifier" && n.name === name) found = null;
+          return true;
+        });
+      }
+    }
+    return true;
+  });
+  return found;
+}
+function lookup(name, fns, ctx) {
+  for (let i = fns.length - 1; i >= 0; i -= 1) {
+    const local = declaredIn(name, fns[i].body);
+    if (local !== void 0) return local === null ? null : { init: local };
+    const params = paramBindings(fns[i]);
+    if (!params.has(name)) continue;
+    const bound = params.get(name);
+    return bound ? { fn: fns[i], outer: fns.slice(0, i), ...bound } : null;
+  }
+  const init = declaredIn(name, ctx.ast.program);
+  return init ? { init } : null;
+}
+function mappedItems(fn, outer, ctx) {
+  const calls = [];
+  walk(ctx.ast, (n) => {
+    if (n.type === "CallExpression" && unwrap(n.arguments[0]) === fn) calls.push(n);
+    return calls.length === 0;
+  });
+  const callee = unwrap(calls[0]?.callee);
+  if (callee?.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") return null;
+  if (callee.property.name !== "map" && callee.property.name !== "flatMap") return null;
+  let arr = unwrap(callee.object);
+  if (arr?.type === "Identifier") {
+    const found = lookup(arr.name, outer, ctx);
+    arr = found && "init" in found ? unwrap(found.init) : null;
+  }
+  if (arr?.type !== "ArrayExpression" || arr.elements.length === 0) return null;
+  const items = [];
+  for (const el of arr.elements) {
+    if (!el || el.type === "SpreadElement") return null;
+    items.push(el);
+  }
+  return items;
+}
+function bindingOf(name, ctx) {
+  const el = ctx.elementStack.at(-1);
+  const found = lookup(name, (el !== void 0 ? ctx.fnStack.get(el) : void 0) ?? [], ctx);
+  if (found === null) return null;
+  if ("init" in found) return { values: [found.init], property: null };
+  if (found.index !== 0) return null;
+  const items = mappedItems(found.fn, found.outer, ctx);
+  return items === null ? null : { values: items, property: found.property };
+}
+function rendersElement(expression, ctx) {
+  const expr = unwrap(expression);
+  if (!expr) return false;
+  if (isTextlessElement(expr)) return true;
+  let bound = null;
+  let member = null;
+  if (expr.type === "Identifier") {
+    bound = bindingOf(expr.name, ctx);
+  } else if ((expr.type === "MemberExpression" || expr.type === "OptionalMemberExpression") && !expr.computed) {
+    const object = unwrap(expr.object);
+    if (object?.type !== "Identifier" || expr.property.type !== "Identifier") return false;
+    bound = bindingOf(object.name, ctx);
+    member = expr.property.name;
+  }
+  if (bound === null || bound.values.length === 0) return false;
+  const { property } = bound;
+  return bound.values.every((v) => {
+    let value = v;
+    if (property !== null) value = propertyOf(value, property);
+    if (member !== null) value = propertyOf(value, member);
+    return isTextlessElement(value);
+  });
+}
+function holdsOnlyElements(parent, ctx) {
+  return parent.children.every((c) => {
+    switch (c.type) {
+      case "JSXText":
+        return normaliseJsxText(c.value).trim() === "";
+      case "JSXElement":
+        return true;
+      // its text is its own, judged on it
+      case "JSXFragment":
+        return holdsOnlyElements(c, ctx);
+      case "JSXExpressionContainer":
+        return c.expression.type === "JSXEmptyExpression" || rendersElement(c.expression, ctx);
+      default:
+        return false;
+    }
+  });
+}
+
 // src/frameworks/jsx.js
 var SUBTREE_SUPPRESSING = /* @__PURE__ */ new Set(["hidden", "inert"]);
 var NON_DOM_PROPS = /* @__PURE__ */ new Set(["key", "ref", "suppressHydrationWarning"]);
@@ -516,6 +845,19 @@ function emitElementInner(node, ctx) {
   let classVariants = null;
   for (const attr of attributes) {
     if (attr.type === "JSXSpreadAttribute") {
+      if (isHookFormRegisterSpread(attr, ctx)) {
+        unresolve(own, ctx, {
+          kind: "attribute",
+          name: NAME.REGISTER_SPREAD,
+          element: tag,
+          node: attr,
+          reason: "react-hook-form's register() may set name, disabled, required, min, max, minlength, maxlength and pattern, which are unknown here; it never sets id, role, type, title, placeholder or an aria-* attribute, so those were read as the source spells them"
+        });
+        ctx.note(
+          "A react-hook-form register() spread was found; it cannot label or name the field, and the attributes it may set are unknown."
+        );
+        continue;
+      }
       unresolve(own, ctx, {
         kind: "attribute",
         name: NAME.SPREAD,
@@ -624,6 +966,13 @@ function emitElementInner(node, ctx) {
       });
     }
   }
+  const resting = proxyTag === null ? null : motionRestingOpacity(name, attributes, ctx);
+  if (resting !== null) {
+    attrs.style = `${attrs.style ? `${attrs.style};` : ""}opacity:${resting.opacity}`;
+    ctx.note(
+      `\`${resting.prop}={{ opacity: ${resting.opacity} }}\` on <${name}> is assessed as inline opacity ${resting.opacity} on the <${tag}> and the text inside it: ${resting.until}.`
+    );
+  }
   const children = suppressChildren ? "" : emitChildren(node.children, ctx, own, tag);
   ctx.unresolved.push(...own);
   if (classVariants && !("id" in attrs)) {
@@ -709,6 +1058,17 @@ function emitExpressionChild(expression, ctx, sink, tag) {
     let out = "";
     for (const el of expr.elements) if (el) out += emitExpressionChild(el, ctx, sink, tag);
     if (out !== "") return out;
+  }
+  const owner = ctx.elementStack.at(-1);
+  if (owner !== void 0 && rendersElement(expr, ctx) && holdsOnlyElements(owner, ctx)) {
+    unresolve(sink, ctx, {
+      kind: KIND.ELEMENT,
+      name: NAME.CHILD,
+      element: tag,
+      node: expr,
+      reason: "the source shows this value is an element or component, not text; what it renders is not knowable here, so a text placeholder stands in for it"
+    });
+    return DYNAMIC_TEXT;
   }
   unresolve(sink, ctx, {
     kind: KIND.TEXT,

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.52 — 2026-12-08
+
+Engine 1.1.43 bundled.
+
+- Engine: a form field with no label behind react-hook-form's `{...register()}` is reported
+  as a failure. It had been reported as needing review, because a spread may carry any
+  attribute; `register` carries no label.
+- Engine: text on a framer-motion element is assessed at the literal opacity it rests at.
+  `initial={{ opacity: 0.5 }}` that only `whileInView` lifts now fails contrast where the
+  faded text does.
+- Engine: a visually hidden skip link is no longer reported as a 1x1 pointer target under
+  2.5.8. A tiny control that is not clipped away still is.
+- Engine: an icon rendered from a local array is no longer reported as low-contrast text.
+  It is listed for review against the 3:1 that applies to a meaningful graphic.
+
 ## 1.8.51 — 2026-12-08
 
 Engine 1.1.42 bundled.

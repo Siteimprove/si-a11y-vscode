@@ -4,11 +4,11 @@ import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
 import {
   readComponentMetadata
-} from "./engine-ZXGCQYJU.js";
-import "./engine-XFAMNJ4K.js";
+} from "./engine-SXOSYDMR.js";
+import "./engine-BCZWJKZC.js";
 import {
   projectRootFor
-} from "./engine-PXOTADNK.js";
+} from "./engine-72DELKHO.js";
 import {
   parseFragment
 } from "./engine-AJX6UXP2.js";
@@ -22,7 +22,7 @@ import {
   isTextNode,
   staticLiteral,
   truncate
-} from "./engine-J6OIOHIW.js";
+} from "./engine-D2JOPX7C.js";
 import "./engine-O5JLHGAJ.js";
 import {
   BOOLEAN_ATTRS,
@@ -37,7 +37,7 @@ import {
   handlerAttribute,
   literalRepeatCount,
   stylePropertiesOf
-} from "./engine-G6RXN2QD.js";
+} from "./engine-5TXKFHTJ.js";
 
 // src/frameworks/angular.js
 import { readFileSync, realpathSync } from "node:fs";

@@ -9,7 +9,7 @@ import {
 } from "./engine-AJX6UXP2.js";
 import {
   errorMessage
-} from "./engine-J6OIOHIW.js";
+} from "./engine-D2JOPX7C.js";
 import {
   Page,
   Request,
@@ -27,7 +27,7 @@ import {
   unautomatableCriteria,
   unmeasuredTargets,
   untaggedRules
-} from "./engine-BTJ3GHJG.js";
+} from "./engine-RMMCOVEV.js";
 import {
   SCHEMA_VERSION,
   markersOf,
@@ -35,7 +35,7 @@ import {
   selectorFor,
   sortFindings,
   toFinding
-} from "./engine-XAMDI3KP.js";
+} from "./engine-ERVLMXCU.js";
 import {
   Device,
   Namespace,
@@ -44,7 +44,7 @@ import {
   criteria,
   criterionOf,
   h
-} from "./engine-KSRVXZRP.js";
+} from "./engine-7I5WY3MU.js";
 import {
   BRANCH_ATTR,
   DYNAMIC_ATTR,
@@ -54,7 +54,7 @@ import {
   __commonJS,
   __require,
   __toESM
-} from "./engine-G6RXN2QD.js";
+} from "./engine-5TXKFHTJ.js";
 
 // node_modules/picocolors/picocolors.js
 var require_picocolors = __commonJS({
@@ -6992,10 +6992,10 @@ function explain(criterion) {
 // src/frameworks/index.js
 import { extname, basename } from "node:path";
 var REGISTRY = [
-  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-5RO3RQU3.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
-  { ext: [".vue"], id: "vue", load: () => import("./engine-UQBEX4ID.js"), fn: "transformVue", label: "Vue single-file component" },
-  { ext: [".svelte"], id: "svelte", load: () => import("./engine-4SLHSE47.js"), fn: "transformSvelte", label: "Svelte component" },
-  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-L2HZ4CGC.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
+  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-VFH5VRDZ.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
+  { ext: [".vue"], id: "vue", load: () => import("./engine-FSPX6S4Y.js"), fn: "transformVue", label: "Vue single-file component" },
+  { ext: [".svelte"], id: "svelte", load: () => import("./engine-AYMHESCT.js"), fn: "transformSvelte", label: "Svelte component" },
+  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-I4V5H73V.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
 ];
 var ANGULAR_SIGNAL = /\*ng[A-Z]\w*|\[\([\w.-]+\)\]|\[(?:attr\.|class\.|style\.|[\w.-]+)\]="|\(\w[\w.-]*\)="|@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b|\bng-template\b|\[ngClass\]|\[ngStyle\]|\bngModel\b|\brouterLink\b/;
 function isAngularTemplate(source, file) {
@@ -7109,13 +7109,17 @@ var ATTR_CRITERIA = {
   class: ["1.4.1", "1.4.3", "1.4.12"],
   style: ["1.4.1", "1.4.3", "1.4.12"],
   [NAME.SPREAD]: ["4.1.2", "1.1.1", "2.5.3"],
+  // The same doubt as any spread: what register() may set (required, disabled)
+  // is still unknown. It is absent from ID_REFERENCE_ATTRS and NAME_SOURCE_ATTRS
+  // below, because it cannot carry an id or a name, so a missing label stands.
+  [NAME.REGISTER_SPREAD]: ["4.1.2", "1.1.1", "2.5.3"],
   [NAME.TH]: ["1.3.1"]
 };
 function criteriaInDoubt(unresolved) {
   const out = /* @__PURE__ */ new Set();
   for (const u of unresolved) {
     if (u.kind === KIND.CLASS) ATTR_CRITERIA.class.forEach((c) => out.add(c));
-    if (u.kind === KIND.TEXT) ["1.1.1", "2.4.4", "2.5.3", "4.1.2"].forEach((c) => out.add(c));
+    if (u.kind === KIND.TEXT || u.kind === KIND.ELEMENT && u.name === NAME.CHILD) ["1.1.1", "2.4.4", "2.5.3", "4.1.2"].forEach((c) => out.add(c));
     const name = String(u.name).toLowerCase();
     if (name === "style") {
       if (typeof u.property !== "string") {
@@ -7140,6 +7144,7 @@ function publish({ unresolved, ...f }) {
   return { ...f, html: strip(f.html) };
 }
 var TEXT_VERDICT_CRITERIA = /* @__PURE__ */ new Set(["2.5.3", "2.4.4", "2.4.6", "1.1.1", "4.1.2"]);
+var TEXT_CONTRAST_CRITERIA = /* @__PURE__ */ new Set(["1.4.3", "1.4.6"]);
 var WIRING_CRITERIA = /* @__PURE__ */ new Set(["4.1.2", "3.3.2", "2.5.3", "2.4.6"]);
 var PAINT_CRITERIA = /* @__PURE__ */ new Set(["1.4.1", "1.4.3", "1.4.6", "1.4.11", "1.4.12"]);
 var PAINT_PROPERTY = /color|background|opacity|font|text|border|outline|shadow|fill|stroke|filter|visibility|display|line-height|letter-spacing|word-spacing/i;
@@ -7170,8 +7175,11 @@ function whyUndecidable(f, unresolved = []) {
   if (isComponentStandIn || names.some((n) => /^[A-Z]/.test(n))) {
     return "This element is a component whose props and internal markup were not resolved \u2014 only its root tag is known. What was dropped may satisfy this criterion; verify the rendered component.";
   }
-  if (TEXT_VERDICT_CRITERIA.has(criterion) && names.includes(NAME.TEXT)) {
+  if (TEXT_VERDICT_CRITERIA.has(criterion) && (names.includes(NAME.TEXT) || names.includes(NAME.CHILD))) {
     return "This element's text is computed at runtime; the engine assessed a placeholder. A verdict that depends on the actual characters cannot be reached statically \u2014 verify it against the real text.";
+  }
+  if (TEXT_CONTRAST_CRITERIA.has(criterion) && names.includes(NAME.CHILD) && !names.includes(NAME.TEXT)) {
+    return "This element's content is a component or element, not text: the source shows the expression holds JSX, and the engine assessed a text placeholder in its place. Text contrast (1.4.3) does not apply to a graphic; if it is a meaningful graphic, such as an icon that conveys information, it needs 3:1 against its background under 1.4.11. Verify the rendered element.";
   }
   const identifiedByPlaceholder = String(f.selector ?? "").includes(DYNAMIC_ATTR);
   if (WIRING_CRITERIA.has(criterion) && (identifiedByPlaceholder || names.some((n) => ID_REFERENCE_ATTRS.has(n.toLowerCase())))) {
@@ -7189,7 +7197,7 @@ function whyUndecidable(f, unresolved = []) {
   return null;
 }
 var messageOf3 = (e) => typeof e === "object" && e !== null && "message" in e && e.message != null ? String(e.message) : String(e);
-async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-VUAZTT3S.js") } = {}) {
+async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-HASPFLMT.js") } = {}) {
   const parts = [];
   const warnings = [];
   let stylesheets = null;
