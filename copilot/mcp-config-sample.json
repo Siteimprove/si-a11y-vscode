@@ -1,0 +1,14 @@
+{
+  "//": "Sample .vscode/mcp.json — lets VS Code agent mode (Copilot Chat) use the si-a11y engine directly.",
+  "//path": "Replace <EXTENSION-OR-REPO-PATH> with either the installed extension directory (e.g. ~/.vscode/extensions/siteimprove.si-a11y-1.8.1) or a checkout of this repository.",
+  "//tools": "The server exposes 5 tools: check_code, check_component, explain_criterion, component_pattern, coverage. It is local: the code it checks never leaves the machine.",
+  "servers": {
+    "si-a11y": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "<EXTENSION-OR-REPO-PATH>/engine/bin/mcp.js"
+      ]
+    }
+  }
+}

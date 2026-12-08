@@ -1,0 +1,121 @@
+{
+  "name": "si-a11y",
+  "displayName": "Siteimprove Accessibility (si-a11y)",
+  "description": "Siteimprove accessibility for VS Code: helps you create more accessible code. It checks HTML, JSX/TSX, Vue and Svelte files against WCAG 2.2 Level A and AA criteria on save and on demand, registers its MCP server with Copilot agent mode and installs Copilot instructions that steer the agent toward more accessible markup. No warranty for compliance is provided expressly or implied. Runs entirely on this machine, no account; the code being checked never leaves the machine. It does not find or fix every accessibility issue and is not a conformance statement.",
+  "author": {
+    "name": "Shahab Mohsen, Joshua Miller",
+    "email": "a11ysupport@siteimprove.com",
+    "url": "https://www.siteimprove.com"
+  },
+  "homepage": "https://github.com/Siteimprove/si-a11y-vscode",
+  "bugs": {
+    "url": "https://github.com/Siteimprove/si-a11y-vscode/issues",
+    "email": "a11ysupport@siteimprove.com"
+  },
+  "publisher": "siteimprove",
+  "version": "1.8.49",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Siteimprove/si-a11y-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Linters"
+  ],
+  "main": "./extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode the accessibility checks, diagnostics and the MCP server run as usual, with the bundled engine. Writing into the workspace — the Copilot instructions files, AGENTS.md, .vscode/settings.json and .a11y-local.json — waits until the folder is trusted. The si-a11y.nodePath setting is read from user settings only until then.",
+      "restrictedConfigurations": [
+        "si-a11y.nodePath"
+      ]
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:html",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescriptreact",
+    "onLanguage:vue",
+    "onLanguage:svelte"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "si-a11y.checkFile",
+        "title": "si-a11y: Check current file"
+      },
+      {
+        "command": "si-a11y.coverage",
+        "title": "si-a11y: Show WCAG coverage"
+      },
+      {
+        "command": "si-a11y.installCopilotInstructions",
+        "title": "si-a11y: Install Copilot accessibility instructions in this workspace"
+      },
+      {
+        "command": "si-a11y.showLog",
+        "title": "si-a11y: Show activity log (proof of checks and tool calls)"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "si-a11y.engine",
+        "label": "si-a11y — Siteimprove Accessibility engine (local: the code being checked never leaves the machine)"
+      }
+    ],
+    "configuration": {
+      "title": "Siteimprove Accessibility (si-a11y)",
+      "properties": {
+        "si-a11y.enable": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable si-a11y accessibility checks."
+        },
+        "si-a11y.runOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run the checker automatically when a matching file is saved."
+        },
+        "si-a11y.nodePath": {
+          "type": "string",
+          "default": "node",
+          "description": "Path to the Node.js executable (>= 22) used to run the bundled engine."
+        },
+        "si-a11y.autoInstallInstructions": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "always",
+            "never"
+          ],
+          "default": "prompt",
+          "description": "Install the accessibility steering files (.github/instructions/si-a11y-accessibility.instructions.md, a block in AGENTS.md and .github/copilot-instructions.md, two keys in .vscode/settings.json) into project workspaces (those with a package.json) that lack them: ask once per workspace naming every file (prompt), write silently (always — for fleet deployment), or never. A workspace can answer \"Never for this workspace\"; the manual install command works everywhere."
+        },
+        "si-a11y.autoInstallEnforcement": {
+          "type": "boolean",
+          "default": false,
+          "description": "When auto-installing instructions, also drop .a11y-local.json (block mode, all 55 WCAG 2.2 A/AA criteria enforced) into the workspace root if absent, so failures block in diagnostics, pre-commit and CI."
+        },
+        "si-a11y.usageStatistics": {
+          "type": "boolean",
+          "default": true,
+          "description": "This release sends no usage statistics and nothing is collected. The setting is kept so that turning it off now is honoured by any later release that enables them. Off also when VS Code's own telemetry.telemetryLevel is off."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/vscode": "~1.90.0",
+    "typescript": "5.9.3"
+  }
+}
