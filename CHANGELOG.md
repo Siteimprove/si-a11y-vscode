@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.50 — 2026-12-08
+
+Engine 1.1.41 bundled.
+
+- No extension or engine change: the number moves with the Claude Code plugin, which gained
+  an icon and a declaration that it reaches no network host.
+
 ## 1.8.49 — 2026-12-08
 
 Engine 1.1.40 bundled.
