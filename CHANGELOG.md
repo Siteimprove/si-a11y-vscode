@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.8.51 — 2026-12-08
+
+Engine 1.1.42 bundled.
+
+- Engine: in a Tailwind project with no built stylesheet, the warning now tells the agent
+  what to do before it reports: build the stylesheet, check again every markup file that
+  was checked before the build, and say that contrast was not checked when nothing can be
+  built. Files checked on save before the first build had been reported without any
+  colour check and never checked again.
+- The Copilot instructions carry the same order.
+
 ## 1.8.50 — 2026-12-08
 
 Engine 1.1.41 bundled.

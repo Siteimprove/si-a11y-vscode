@@ -32,7 +32,11 @@ lines. Do not report done, move on, or summarise while any BLOCK line stands.
 **Build before you check when CSS is generated** (Tailwind, CSS Modules, PostCSS): the
 colours do not exist until you build. A `tailwind_stylesheet_missing`,
 `stylesheet_not_resolved` or `stylesheet_import_not_resolved` warning means contrast was
-NOT checked — build and re-check before reporting anything. Read `warnings` on every
+NOT checked — build and re-check before reporting anything. If `npm run build` fails for
+a reason of its own, build the stylesheet alone (`npx vite build`). After the first build,
+check every markup file again, the ones checked on save before it included: a check that
+ran before the build looked at no colour. If no stylesheet can be built, say in the report
+that contrast, use of colour and text spacing were not checked. Read `warnings` on every
 response: a finding says what is wrong; a warning says what was never examined, which is
 the more dangerous of the two.
 

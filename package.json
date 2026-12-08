@@ -13,7 +13,7 @@
     "email": "a11ysupport@siteimprove.com"
   },
   "publisher": "siteimprove",
-  "version": "1.8.50",
+  "version": "1.8.51",
   "license": "MIT",
   "scripts": {
     "test": "node --test test/*.test.js",

@@ -6992,10 +6992,10 @@ function explain(criterion) {
 // src/frameworks/index.js
 import { extname, basename } from "node:path";
 var REGISTRY = [
-  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-VUWQGOEF.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
+  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-5RO3RQU3.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
   { ext: [".vue"], id: "vue", load: () => import("./engine-UQBEX4ID.js"), fn: "transformVue", label: "Vue single-file component" },
   { ext: [".svelte"], id: "svelte", load: () => import("./engine-4SLHSE47.js"), fn: "transformSvelte", label: "Svelte component" },
-  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-MRPIMYCT.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
+  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-L2HZ4CGC.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
 ];
 var ANGULAR_SIGNAL = /\*ng[A-Z]\w*|\[\([\w.-]+\)\]|\[(?:attr\.|class\.|style\.|[\w.-]+)\]="|\(\w[\w.-]*\)="|@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b|\bng-template\b|\[ngClass\]|\[ngStyle\]|\bngModel\b|\brouterLink\b/;
 function isAngularTemplate(source, file) {
@@ -7189,7 +7189,7 @@ function whyUndecidable(f, unresolved = []) {
   return null;
 }
 var messageOf3 = (e) => typeof e === "object" && e !== null && "message" in e && e.message != null ? String(e.message) : String(e);
-async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-WDF2AP3L.js") } = {}) {
+async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-VUAZTT3S.js") } = {}) {
   const parts = [];
   const warnings = [];
   let stylesheets = null;

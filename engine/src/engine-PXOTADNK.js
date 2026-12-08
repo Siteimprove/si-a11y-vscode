@@ -501,7 +501,7 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind } 
   if (tailwind && tailwind.path === null && tailwind.configPath) {
     warnings.push({
       code: "tailwind_stylesheet_missing",
-      message: `This project uses Tailwind (${tailwind.configPath}) but no built stylesheet was found, so Tailwind class names carry no colour or size information here. Contrast (1.4.3, 1.4.11) and text-spacing criteria could NOT be assessed at all \u2014 a clean result says nothing about them. Build the project (for example \`npm run build\`), then re-run this check, or pass the generated css directly as \`css\`.`,
+      message: `This project uses Tailwind (${tailwind.configPath}) but no built stylesheet was found, so Tailwind class names carry no colour or size information here. Contrast (1.4.3, 1.4.11) and text-spacing criteria could NOT be assessed at all \u2014 a clean result says nothing about them, or about use of colour (1.4.1). Before you report anything: build the stylesheet (\`npm run build\`; if that script fails for a reason of its own, build the CSS alone, for example \`npx vite build\`), then check again every markup file that was checked before the build, this one included, and fix what the new run reports. Or pass the generated css directly as \`css\`. If no stylesheet can be built, say in your report that contrast was not checked.`,
       config: tailwind.configPath,
       reason: tailwind.reason ?? null
     });

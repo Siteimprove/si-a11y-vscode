@@ -6,7 +6,7 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-CWUVTOUP.js";
+} from "../src/engine-LVJMH22G.js";
 import {
   assess,
   assessComponent,
@@ -15,7 +15,7 @@ import {
   patternFor,
   patternKeys,
   supportedFrameworks
-} from "../src/engine-ACSYHRT4.js";
+} from "../src/engine-K465F432.js";
 import {
   annotateEnforcement,
   firstRunNotice,
@@ -29,12 +29,12 @@ import "../src/engine-P7XRTVGJ.js";
 import {
   STYLESHEET_EXTENSIONS,
   relatedMarkup
-} from "../src/engine-IR36L7LF.js";
+} from "../src/engine-E5BEJLSO.js";
 import "../src/engine-ZXGCQYJU.js";
 import "../src/engine-XFAMNJ4K.js";
 import {
   projectRootFor
-} from "../src/engine-QCAYNADS.js";
+} from "../src/engine-PXOTADNK.js";
 import "../src/engine-AJX6UXP2.js";
 import "../src/engine-J6OIOHIW.js";
 import {
