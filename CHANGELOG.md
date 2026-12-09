@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.56 — 2026-12-09
+
+Engine 1.1.47 bundled.
+
+- The README's privacy section says what the extension runs on your machine, that it starts
+  `git` only to list files, and that the usage-statistics feature in the bundle is switched
+  off. No change to how anything is checked.
+
 ## 1.8.55 — 2026-12-09
 
 Engine 1.1.46 bundled.

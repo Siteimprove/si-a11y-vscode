@@ -169,6 +169,17 @@ Every check runs on your machine. Your code, file names and findings are never s
 Siteimprove's privacy notice for its services is
 [Privacy Notice: Siteimprove Services](https://www.siteimprove.com/privacy/privacy-policy/).
 
+This release sends no usage statistics. The engine includes a usage-statistics feature that is
+switched off in this build: it has no destination, so nothing is collected, queued or sent, and
+it cannot be switched on from a setting, the environment or a configuration file. The engine's
+own notice, [engine/PRIVACY.md](engine/PRIVACY.md), describes it in full.
+
+What the extension runs on your machine: Node.js, to start the bundled engine and its MCP
+server. The engine reads the markup and component files it is asked to check and the
+stylesheets they link. It starts `git`, when installed, only to list changed and tracked files
+when a check is asked for without a file name, with the repository's own helper programs
+switched off. It downloads nothing, installs nothing and makes no network request.
+
 ## Support
 
 Questions, problems and requests: e-mail [a11ysupport@siteimprove.com](mailto:a11ysupport@siteimprove.com),
