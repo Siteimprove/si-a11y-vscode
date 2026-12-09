@@ -9,14 +9,16 @@ import {
 } from "./engine-AJX6UXP2.js";
 import {
   errorMessage
-} from "./engine-D2JOPX7C.js";
+} from "./engine-2IUTDS7D.js";
 import {
   Page,
   Request,
   Response,
+  Style,
   URL as URL2,
   allowlist,
   assessableCriteria,
+  clippedTargets,
   excludedRuleCriteria,
   extraChecks,
   extraPageCriteria,
@@ -27,7 +29,7 @@ import {
   unautomatableCriteria,
   unmeasuredTargets,
   untaggedRules
-} from "./engine-RMMCOVEV.js";
+} from "./engine-XR6IUD2T.js";
 import {
   SCHEMA_VERSION,
   markersOf,
@@ -35,7 +37,7 @@ import {
   selectorFor,
   sortFindings,
   toFinding
-} from "./engine-ERVLMXCU.js";
+} from "./engine-PQGSZUZ2.js";
 import {
   Device,
   Namespace,
@@ -44,17 +46,18 @@ import {
   criteria,
   criterionOf,
   h
-} from "./engine-7I5WY3MU.js";
+} from "./engine-A3J6WP2W.js";
 import {
   BRANCH_ATTR,
   DYNAMIC_ATTR,
   KIND,
+  MOTION_OPACITY_ATTR,
   NAME,
   UNRESOLVED_ATTR,
   __commonJS,
   __require,
   __toESM
-} from "./engine-5TXKFHTJ.js";
+} from "./engine-IKMJQLZN.js";
 
 // node_modules/picocolors/picocolors.js
 var require_picocolors = __commonJS({
@@ -6481,7 +6484,7 @@ function collectStyleText(node, sink) {
   }
   for (const child of childrenOf(node)) collectStyleText(child, sink);
 }
-function convertNode(node, log) {
+function convertNode(node, log, motion) {
   if (defaultTreeAdapter.isTextNode(node)) {
     return h.text(node.value);
   }
@@ -6498,6 +6501,7 @@ function convertNode(node, log) {
   }
   const attributes = [];
   let inlineStyle = [];
+  let motionOpacity = null;
   for (const attr of node.attrs) {
     const name = attr.prefix ? `${attr.prefix}:${attr.name}` : attr.name;
     if (attr.prefix) log.note("namespaced-attribute", name);
@@ -6505,18 +6509,39 @@ function convertNode(node, log) {
       inlineStyle = declarationsFromStyleAttribute(attr.value, log);
       continue;
     }
+    if (name === MOTION_OPACITY_ATTR) {
+      if (!motion.trusted) {
+        log.note("reserved-attribute-dropped", name);
+        continue;
+      }
+      const value = Number(attr.value);
+      if (attr.value.trim() !== "" && value > 0 && value < 1) motionOpacity = value;
+      continue;
+    }
     attributes.push(h.attribute(name, attr.value));
   }
+  const lowered = motion.lowered.get(node);
+  if (lowered !== void 0) inlineStyle = [...inlineStyle, h.declaration("opacity", String(lowered), false)];
   const children = [];
   for (const child of node.childNodes) {
-    const converted = convertNode(child, log);
+    const converted = convertNode(child, log, motion);
     if (converted !== void 0) children.push(converted);
   }
   const namespace = NS_BY_URI.get(node.namespaceURI);
   if (node.namespaceURI !== void 0 && namespace === void 0) {
     log.note("unknown-namespace", node.namespaceURI);
   }
-  return h.element(node.tagName, attributes, children, inlineStyle, namespace);
+  const built = h.element(node.tagName, attributes, children, inlineStyle, namespace);
+  if (motionOpacity !== null) motion.marked.push({ element: built, node, opacity: motionOpacity });
+  return built;
+}
+function computedOpacity(el, device) {
+  try {
+    const value = Style.from(el, device).computed("opacity").value.toJSON();
+    return typeof value?.value === "number" ? value.value : null;
+  } catch {
+    return null;
+  }
 }
 function declarationsFromStyleAttribute(value, log) {
   try {
@@ -6600,7 +6625,7 @@ function sheetFromCss(css, log = new Log()) {
   const root2 = postcss_default.parse(css);
   return h.sheet(convertRules(root2, log));
 }
-function pageFromSource(html, css = "", { device = Device.standard(), wrap = true } = {}) {
+function pageFromSource(html, css = "", { device = Device.standard(), wrap = true, motionMarkers = false } = {}) {
   const log = new Log();
   let root2;
   let synthesised = false;
@@ -6622,27 +6647,73 @@ function pageFromSource(html, css = "", { device = Device.standard(), wrap = tru
     log.note("stylesheet-link-not-resolved", unresolvedStylesheets.join(", "));
   }
   if (inlineStyleText.length > 0) log.note("style-element-parsed", `${inlineStyleText.length} <style> block(s)`);
-  const sheets = [];
   const unparseableStylesheets = [];
-  const parseSheet = (text, sheetName) => {
-    try {
-      sheets.push(sheetFromCss(text, log));
-    } catch (e) {
-      const message = messageOf(e).slice(0, 200);
-      unparseableStylesheets.push({ sheet: sheetName, message });
-      log.note("stylesheet-unparseable", `${sheetName}: ${message}`);
-    }
+  const parseSheets = (report) => {
+    const sheets = [];
+    const parseSheet = (text, sheetName) => {
+      try {
+        sheets.push(sheetFromCss(text, report ? log : new Log()));
+      } catch (e) {
+        if (!report) return;
+        const message = messageOf(e).slice(0, 200);
+        unparseableStylesheets.push({ sheet: sheetName, message });
+        log.note("stylesheet-unparseable", `${sheetName}: ${message}`);
+      }
+    };
+    inlineStyleText.forEach((text, i) => {
+      if (text.trim() !== "") parseSheet(text, `<style> block ${i + 1} of ${inlineStyleText.length}`);
+    });
+    if (css.trim() !== "") parseSheet(css, "css parameter");
+    return sheets;
   };
-  inlineStyleText.forEach((text, i) => {
-    if (text.trim() !== "") parseSheet(text, `<style> block ${i + 1} of ${inlineStyleText.length}`);
-  });
-  if (css.trim() !== "") parseSheet(css, "css parameter");
-  const children = [];
-  for (const child of root2.childNodes) {
-    const converted = convertNode(child, log);
-    if (converted !== void 0) children.push(converted);
+  const build = (motion, report) => {
+    const children = [];
+    for (const child of root2.childNodes) {
+      const converted = convertNode(child, report ? log : new Log(), motion);
+      if (converted !== void 0) children.push(converted);
+    }
+    return h.document(children, parseSheets(report));
+  };
+  const first = { marked: [], lowered: /* @__PURE__ */ new Map(), trusted: motionMarkers };
+  let document2 = build(first, true);
+  if (first.marked.length > 0) {
+    const second = { marked: [], lowered: /* @__PURE__ */ new Map(), trusted: motionMarkers };
+    const assessedAt = /* @__PURE__ */ new Map();
+    const ancestorsOf = (node) => {
+      const out = [];
+      let up = node.parentNode;
+      while (up) {
+        out.push(up);
+        up = up.parentNode;
+      }
+      return out;
+    };
+    const ordered = first.marked.map((m) => ({ m, ancestors: ancestorsOf(m.node) })).sort((a, b) => a.ancestors.length - b.ancestors.length);
+    for (const { m } of ordered) assessedAt.set(m.node, null);
+    for (const { m, ancestors } of ordered) {
+      const markedAncestor = ancestors.find((a) => assessedAt.has(a));
+      const above = markedAncestor === void 0 ? null : assessedAt.get(markedAncestor) ?? null;
+      const own = computedOpacity(m.element, device);
+      if (own === null) {
+        assessedAt.set(m.node, above);
+        continue;
+      }
+      const wanted = above === null ? m.opacity : above * m.opacity;
+      if (wanted < own) second.lowered.set(m.node, wanted);
+      assessedAt.set(m.node, Math.min(wanted, own));
+    }
+    const kept = first.marked.length - second.lowered.size;
+    if (second.lowered.size > 0) {
+      document2 = build(second, false);
+      log.note("motion-opacity-applied", `${second.lowered.size} element(s) assessed at their framer-motion opacity`);
+    }
+    if (kept > 0) {
+      log.note(
+        "motion-opacity-not-applied",
+        `${kept} element(s) kept the opacity their own styles give them, which is not above the framer-motion one`
+      );
+    }
   }
-  const document2 = h.document(children, sheets);
   const url = URL2.example();
   const page = Page.of(Request.of("GET", url), Response.of(url, 200), document2, device);
   return {
@@ -6678,7 +6749,8 @@ function scopeReport({
   cssSupplied,
   unresolvedStylesheets = [],
   documentIsComplete = false,
-  unmeasuredTargets: unmeasuredTargets2
+  unmeasuredTargets: unmeasuredTargets2,
+  clippedTargets: clippedTargets2
 }) {
   const styleDependent = ["1.4.1", "1.4.3", "1.4.12"];
   const styleBlocked = cssSupplied ? [] : styleDependent.filter((c) => assessableCriteria.includes(c));
@@ -6687,7 +6759,11 @@ function scopeReport({
   ) : assessableCriteria;
   const assessed = inScopeCriteria.filter((c) => evaluated.has(c) && !styleBlocked.includes(c));
   const TARGET_SIZE = "2.5.8";
-  const needsRendering = unmeasuredTargets2 !== void 0 && unmeasuredTargets2.count > 0 && inScopeCriteria.includes(TARGET_SIZE) && !evaluated.has(TARGET_SIZE) ? [TARGET_SIZE] : [];
+  const unmeasuredCount = unmeasuredTargets2?.count ?? 0;
+  const clippedCount = clippedTargets2?.count ?? 0;
+  const needsRendering = unmeasuredCount + clippedCount > 0 && inScopeCriteria.includes(TARGET_SIZE) && !evaluated.has(TARGET_SIZE) ? [TARGET_SIZE] : [];
+  const unmeasuredDetail = unmeasuredTargets2 === void 0 || unmeasuredCount === 0 ? "" : `This code has ${unmeasuredTargets2.count} link(s), button(s) or other pointer target(s) with no declared width and height (for example ${unmeasuredTargets2.examples.join(", ")}). Their size comes from their text and the layout around them, which only a browser computes, so the 24 by 24 CSS pixel minimum was NOT checked for them. This is not a pass: measure them in a browser, or give them a \`min-height\` and \`min-width\` of 24px.`;
+  const clippedDetail = clippedTargets2 === void 0 || clippedCount === 0 ? "" : `This code has ${clippedTargets2.count} link(s), button(s) or other pointer target(s) clipped to no area in the state this engine assesses (for example ${clippedTargets2.examples.join(", ")}): the visually hidden pattern. Nothing of them can be hit by a pointer in that state, so they were NOT measured. A state in which one is shown, such as on focus or at another viewport width, was not assessed: if there is one, measure the control there in a browser.`;
   const inScopeButNotExercised = inScopeCriteria.filter(
     (c) => !evaluated.has(c) && !styleBlocked.includes(c) && !needsRendering.includes(c)
   );
@@ -6703,7 +6779,7 @@ function scopeReport({
       code: "needs_rendered_page",
       reason: "needs a rendered page",
       howToProceed: PROCEED,
-      detail: unmeasuredTargets2 === void 0 ? "" : `This code has ${unmeasuredTargets2.count} link(s), button(s) or other pointer target(s) with no declared width and height (for example ${unmeasuredTargets2.examples.join(", ")}). Their size comes from their text and the layout around them, which only a browser computes, so the 24 by 24 CSS pixel minimum was NOT checked for them. This is not a pass: measure them in a browser, or give them a \`min-height\` and \`min-width\` of 24px.`,
+      detail: [unmeasuredDetail, clippedDetail].filter(Boolean).join(" "),
       criteria: needsRendering.map(describe2)
     },
     {
@@ -6749,7 +6825,7 @@ function scopeReport({
 // src/assess.js
 var ENGINE = "alfa";
 var messageOf2 = (e) => e instanceof Error ? e.message : String(e);
-async function assess({ html, css = "", answers = {}, includePassed = false, stylesheetsRead = [] } = {}) {
+async function assess({ html, css = "", answers = {}, includePassed = false, stylesheetsRead = [] } = {}, { fromTransformer = false } = {}) {
   const started = process.hrtime.bigint();
   if (typeof html !== "string" || html.trim() === "") {
     return {
@@ -6761,7 +6837,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
   }
   let built;
   try {
-    built = pageFromSource(html, css);
+    built = pageFromSource(html, css, { motionMarkers: fromTransformer });
   } catch (e) {
     return {
       error: {
@@ -6867,10 +6943,18 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
   } catch {
   }
   if (unmeasured !== void 0 && evaluated.has("2.5.8")) indeterminate.add("2.5.8");
+  let clipped;
+  try {
+    const targets = clippedTargets(document2);
+    if (targets.length > 0) clipped = { count: targets.length, examples: targets.slice(0, 3).map((t) => selectorFor(t)) };
+  } catch {
+  }
+  if (clipped !== void 0 && evaluated.has("2.5.8")) indeterminate.add("2.5.8");
   const scope = scopeReport({
     evaluated,
     indeterminate,
     unmeasuredTargets: unmeasured,
+    clippedTargets: clipped,
     cssSupplied: css.trim() !== "" || log.kinds.includes("style-element-parsed"),
     unresolvedStylesheets,
     documentIsComplete
@@ -6892,6 +6976,14 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
         stylesheets: unresolvedStylesheets
       }
     );
+  }
+  if (clipped !== void 0) {
+    warnings.push({
+      code: "target_clipped_not_measured",
+      message: `${clipped.count} link(s), button(s) or other pointer target(s) were not measured for target size (2.5.8) because they are clipped to no area in the state this engine assesses (${clipped.examples.join(", ")}): the visually hidden pattern, \`clip: rect(0, 0, 0, 0)\` or \`clip-path: inset(50%)\`. A state in which such a control is shown, such as on focus or at another viewport width, was NOT assessed; if it has one, measure the control there against the 24 by 24 CSS pixel minimum.`,
+      count: clipped.count,
+      targets: clipped.examples
+    });
   }
   for (const { sheet, message } of unparseableStylesheets) {
     warnings.push({
@@ -6992,10 +7084,10 @@ function explain(criterion) {
 // src/frameworks/index.js
 import { extname, basename } from "node:path";
 var REGISTRY = [
-  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-ICHPSTZ7.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
-  { ext: [".vue"], id: "vue", load: () => import("./engine-FSPX6S4Y.js"), fn: "transformVue", label: "Vue single-file component" },
-  { ext: [".svelte"], id: "svelte", load: () => import("./engine-AYMHESCT.js"), fn: "transformSvelte", label: "Svelte component" },
-  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-Z6ZZZEU2.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
+  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-PBVISDMD.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
+  { ext: [".vue"], id: "vue", load: () => import("./engine-EHGMYEAQ.js"), fn: "transformVue", label: "Vue single-file component" },
+  { ext: [".svelte"], id: "svelte", load: () => import("./engine-SNITLBUE.js"), fn: "transformSvelte", label: "Svelte component" },
+  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-ZMJMENXZ.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
 ];
 var ANGULAR_SIGNAL = /\*ng[A-Z]\w*|\[\([\w.-]+\)\]|\[(?:attr\.|class\.|style\.|[\w.-]+)\]="|\(\w[\w.-]*\)="|@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b|\bng-template\b|\[ngClass\]|\[ngStyle\]|\bngModel\b|\brouterLink\b/;
 function isAngularTemplate(source, file) {
@@ -7115,11 +7207,18 @@ var ATTR_CRITERIA = {
   [NAME.REGISTER_SPREAD]: ["4.1.2", "1.1.1", "2.5.3"],
   [NAME.TH]: ["1.3.1"]
 };
+var namesAnAttribute = (u) => u.kind === KIND.ATTRIBUTE || u.kind === KIND.REPEAT;
+function reviewCriterion(u) {
+  if (u.kind === KIND.CLASS) return u.name === "class" ? ATTR_CRITERIA.class[0] : null;
+  if (!namesAnAttribute(u)) return null;
+  return (ATTR_CRITERIA[String(u.name).toLowerCase()] ?? [])[0] ?? null;
+}
 function criteriaInDoubt(unresolved) {
   const out = /* @__PURE__ */ new Set();
   for (const u of unresolved) {
     if (u.kind === KIND.CLASS) ATTR_CRITERIA.class.forEach((c) => out.add(c));
     if (u.kind === KIND.TEXT || u.kind === KIND.ELEMENT && u.name === NAME.CHILD) ["1.1.1", "2.4.4", "2.5.3", "4.1.2"].forEach((c) => out.add(c));
+    if (!namesAnAttribute(u)) continue;
     const name = String(u.name).toLowerCase();
     if (name === "style") {
       if (typeof u.property !== "string") {
@@ -7179,7 +7278,7 @@ function whyUndecidable(f, unresolved = []) {
     return "This element's text is computed at runtime; the engine assessed a placeholder. A verdict that depends on the actual characters cannot be reached statically \u2014 verify it against the real text.";
   }
   if (TEXT_CONTRAST_CRITERIA.has(criterion) && names.includes(NAME.CHILD) && !names.includes(NAME.TEXT)) {
-    return "This element's content is a component or element, not text: the source shows the expression holds JSX, and the engine assessed a text placeholder in its place. Text contrast (1.4.3) does not apply to a graphic; if it is a meaningful graphic, such as an icon that conveys information, it needs 3:1 against its background under 1.4.11. Verify the rendered element.";
+    return "This element's content is a graphic, not text: the source shows the expression holds an svg, an img or an icon component, and the engine assessed a text placeholder in its place. Text contrast (1.4.3) does not apply to a graphic; if it is a meaningful graphic, such as an icon that conveys information, it needs 3:1 against its background under 1.4.11. Verify the rendered element.";
   }
   const identifiedByPlaceholder = String(f.selector ?? "").includes(DYNAMIC_ATTR);
   if (WIRING_CRITERIA.has(criterion) && (identifiedByPlaceholder || names.some((n) => ID_REFERENCE_ATTRS.has(n.toLowerCase())))) {
@@ -7200,7 +7299,7 @@ function whyUndecidable(f, unresolved = []) {
   return null;
 }
 var messageOf3 = (e) => typeof e === "object" && e !== null && "message" in e && e.message != null ? String(e.message) : String(e);
-async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-OP4U7GNA.js"), markup = "" } = {}) {
+async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-VQI6YJJL.js"), markup = "" } = {}) {
   const parts = [];
   const warnings = [];
   let stylesheets = null;
@@ -7283,13 +7382,13 @@ async function assessComponent({ source, file, css = "", projectRoot, answers = 
     typeof projectRoot === "string" && projectRoot.trim() !== "" ? projectRoot : void 0,
     { markup: t.html }
   );
-  const result = await assess({ html: t.html, css: styles.css, answers });
+  const result = await assess({ html: t.html, css: styles.css, answers }, { fromTransformer: true });
   if ("error" in result) return { ...result, framework: t.framework };
   const unresolvedFindings = t.unresolved.map(
     /** @returns {Finding} */
     (u) => ({
       status: "needs_review",
-      criterion: (ATTR_CRITERIA[String(u.name).toLowerCase()] ?? [])[0] ?? null,
+      criterion: reviewCriterion(u),
       level: null,
       title: "Value could not be resolved from source",
       alsoAffects: [],

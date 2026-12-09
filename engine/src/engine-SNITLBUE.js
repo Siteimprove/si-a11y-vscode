@@ -15,7 +15,7 @@ import {
   staticLiteral,
   stylesheetImportsIn,
   truncate
-} from "./engine-D2JOPX7C.js";
+} from "./engine-2IUTDS7D.js";
 import {
   BOOLEAN_ATTRS,
   CONTROLS_INTERACTIVE,
@@ -29,7 +29,7 @@ import {
   escapeText,
   handlerAttribute,
   literalRepeatCount
-} from "./engine-5TXKFHTJ.js";
+} from "./engine-IKMJQLZN.js";
 
 // src/frameworks/svelte.js
 var MARK = "data-si-sv";

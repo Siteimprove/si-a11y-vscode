@@ -6,13 +6,13 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-EVD5ZYK4.js";
+} from "../src/engine-6KKJXF74.js";
 import {
   assess,
   assessComponent,
   isFrameworkFile,
   templateSyntaxNotes
-} from "../src/engine-3DXZ22KG.js";
+} from "../src/engine-3LR6IYXE.js";
 import {
   CONFIG_FILE,
   IGNORE_FILE,
@@ -31,7 +31,7 @@ import {
   setUserTelemetry,
   statusLine,
   telemetryStatus
-} from "../src/engine-3XRIV3JS.js";
+} from "../src/engine-ARXFRXFH.js";
 import {
   emptyReport,
   renderBlockMessage,
@@ -41,19 +41,19 @@ import {
   renderSkipText,
   renderTrailerText
 } from "../src/engine-P7XRTVGJ.js";
-import "../src/engine-7VYPNSQU.js";
+import "../src/engine-C4RFJYSI.js";
 import "../src/engine-AJX6UXP2.js";
-import "../src/engine-D2JOPX7C.js";
+import "../src/engine-2IUTDS7D.js";
 import {
   cleanAbsolute,
   insideRoot
 } from "../src/engine-O5JLHGAJ.js";
-import "../src/engine-RMMCOVEV.js";
+import "../src/engine-XR6IUD2T.js";
 import {
   SCHEMA_VERSION
-} from "../src/engine-ERVLMXCU.js";
-import "../src/engine-7I5WY3MU.js";
-import "../src/engine-5TXKFHTJ.js";
+} from "../src/engine-PQGSZUZ2.js";
+import "../src/engine-A3J6WP2W.js";
+import "../src/engine-IKMJQLZN.js";
 
 // bin/cli.js
 import { readFileSync, existsSync, writeFileSync, realpathSync, statSync } from "node:fs";
@@ -172,7 +172,7 @@ if (command === "telemetry") {
   process.exit(0);
 }
 if (command === "coverage") {
-  const { manifest, renderManifest } = await import("../src/engine-464MU4FT.js");
+  const { manifest, renderManifest } = await import("../src/engine-HMMG3VVQ.js");
   const m = manifest();
   if (!m.baseline.ok) {
     process.stderr.write(

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.54 — 2026-12-09
+
+Engine 1.1.45 bundled.
+
+- Engine: fixes from two reviews of 1.8.52 and 1.8.53. An animation opacity can no longer
+  hide a lower one set in CSS or on a parent; opacity is applied down the tree and never
+  above what the stylesheet gives.
+- Engine: checking a large React file is fast again. A 4,000-line component took over a
+  minute in 1.8.52 and 1.8.53.
+- Engine: only an `img`, an `svg` or a component from an icon package counts as a graphic.
+  Text rendered by any other component in a data array is assessed for contrast again.
+- Engine: a `register()` field inside a wrapper component, a helper function or an inner
+  component is listed for review again; the wrapper may supply its label.
+- Engine: a control that is clipped away is named in a warning,
+  `target_clipped_not_measured`, and 2.5.8 is reported as needing a rendered page.
+- Engine: a dynamic `class` review item carries its criterion (1.4.1) again.
+
 ## 1.8.53 — 2026-12-09
 
 Engine 1.1.44 bundled.

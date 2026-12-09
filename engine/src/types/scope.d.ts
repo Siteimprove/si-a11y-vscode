@@ -25,6 +25,8 @@ export interface ScopeInput {
   documentIsComplete?: boolean;
   /** pointer targets with no declared size, which 2.5.8 cannot be judged for without a rendered page */
   unmeasuredTargets?: { count: number; examples: string[] };
+  /** pointer targets clipped to no area in the assessed state, which were skipped and not measured */
+  clippedTargets?: { count: number; examples: string[] };
 }
 
 export interface HowToProceed {

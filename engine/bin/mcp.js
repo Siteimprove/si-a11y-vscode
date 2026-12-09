@@ -6,7 +6,7 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-EVD5ZYK4.js";
+} from "../src/engine-6KKJXF74.js";
 import {
   assess,
   assessComponent,
@@ -15,7 +15,7 @@ import {
   patternFor,
   patternKeys,
   supportedFrameworks
-} from "../src/engine-3DXZ22KG.js";
+} from "../src/engine-3LR6IYXE.js";
 import {
   annotateEnforcement,
   firstRunNotice,
@@ -24,33 +24,33 @@ import {
   recordCheck,
   statusLine,
   telemetryStatus
-} from "../src/engine-3XRIV3JS.js";
+} from "../src/engine-ARXFRXFH.js";
 import "../src/engine-P7XRTVGJ.js";
 import {
   STYLESHEET_EXTENSIONS,
   relatedMarkup
-} from "../src/engine-ZDQM53FG.js";
-import "../src/engine-SXOSYDMR.js";
-import "../src/engine-BCZWJKZC.js";
+} from "../src/engine-4FHEGIQM.js";
+import "../src/engine-BLBDJOHM.js";
+import "../src/engine-OHF2GPHJ.js";
 import {
   projectRootFor
-} from "../src/engine-7VYPNSQU.js";
+} from "../src/engine-C4RFJYSI.js";
 import "../src/engine-AJX6UXP2.js";
-import "../src/engine-D2JOPX7C.js";
+import "../src/engine-2IUTDS7D.js";
 import {
   cleanAbsolute
 } from "../src/engine-O5JLHGAJ.js";
 import {
   checkBaseline,
   manifest
-} from "../src/engine-RMMCOVEV.js";
-import "../src/engine-ERVLMXCU.js";
-import "../src/engine-7I5WY3MU.js";
+} from "../src/engine-XR6IUD2T.js";
+import "../src/engine-PQGSZUZ2.js";
+import "../src/engine-A3J6WP2W.js";
 import {
   __commonJS,
   __export,
   __toESM
-} from "../src/engine-5TXKFHTJ.js";
+} from "../src/engine-IKMJQLZN.js";
 
 // node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({

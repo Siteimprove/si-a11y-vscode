@@ -5,7 +5,7 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   CSS_AT_IMPORT_RE,
   atImportTarget
-} from "./engine-D2JOPX7C.js";
+} from "./engine-2IUTDS7D.js";
 import {
   cleanAbsolute,
   fileInsideRoot,
@@ -483,8 +483,73 @@ function findTailwindStylesheet(options = {}) {
 var COLOUR_UTILITY = /^(bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|placeholder|caret|accent)-(.+)$/;
 var TEXT_SIZE_NAME = /^(xs|sm|base|lg|\d*xl)$/;
 var GRADIENT_NAME = /^(gradient|linear|radial|conic)(-|$)/;
-var START_TAG = /<[A-Za-z][^\s>/]*((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
-var CLASS_ATTRIBUTE = /(?:^|\s)class\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+var isTagSpace = (code) => code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+var isAsciiLetter = (code) => code >= 65 && code <= 90 || code >= 97 && code <= 122;
+function classAttributeValues(markup) {
+  const out = [];
+  const n = markup.length;
+  const absentFrom = { '"': n + 1, "'": n + 1 };
+  let from = 0;
+  while (from < n) {
+    const lt = markup.indexOf("<", from);
+    if (lt === -1) break;
+    from = lt + 1;
+    let i = lt + 1;
+    if (!isAsciiLetter(markup.charCodeAt(i))) continue;
+    while (i < n && !isTagSpace(markup.charCodeAt(i)) && markup[i] !== ">" && markup[i] !== "/" && markup[i] !== "<") i++;
+    let classValue = null;
+    let closed = false;
+    for (; ; ) {
+      const gap = i;
+      while (i < n && isTagSpace(markup.charCodeAt(i))) i++;
+      if (i >= n) break;
+      if (markup[i] === ">") {
+        closed = true;
+        i++;
+        break;
+      }
+      if (markup[i] === "/") {
+        if (markup[i + 1] === ">") {
+          closed = true;
+          i += 2;
+        }
+        break;
+      }
+      if (i === gap) break;
+      const nameStart = i;
+      while (i < n && !isTagSpace(markup.charCodeAt(i)) && !"=>/<".includes(markup[i] ?? "")) i++;
+      if (i === nameStart) break;
+      const name = markup.slice(nameStart, i);
+      let j = i;
+      while (j < n && isTagSpace(markup.charCodeAt(j))) j++;
+      if (markup[j] !== "=") continue;
+      j++;
+      while (j < n && isTagSpace(markup.charCodeAt(j))) j++;
+      const quote = markup[j];
+      if (quote === '"' || quote === "'") {
+        const end = j + 1 >= absentFrom[quote] ? -1 : markup.indexOf(quote, j + 1);
+        if (end === -1) {
+          absentFrom[quote] = Math.min(absentFrom[quote], j + 1);
+          break;
+        }
+        if (classValue === null && name.toLowerCase() === "class") classValue = markup.slice(j + 1, end);
+        i = end + 1;
+      } else {
+        const valueStart = j;
+        while (j < n && !isTagSpace(markup.charCodeAt(j)) && markup[j] !== ">" && markup[j] !== "<") j++;
+        if (j === valueStart) break;
+        i = j;
+      }
+    }
+    if (!closed) {
+      from = Math.max(from, i);
+      continue;
+    }
+    if (classValue !== null) out.push(classValue);
+    from = i;
+  }
+  return out;
+}
 var CLASS_SELECTOR = /\.((?:\\[0-9a-fA-F]{1,6}\s?|\\[^\n]|[\w-]|[^\x00-\x7F])+)/g;
 var ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
 function lastTopLevel(text, ch) {
@@ -513,10 +578,8 @@ function isColourWithOpacity(token) {
 }
 function tailwindClassesWithoutRule(markup, sheets) {
   const candidates = /* @__PURE__ */ new Set();
-  for (const tag of markup.matchAll(START_TAG)) {
-    const attr = CLASS_ATTRIBUTE.exec(tag[1] ?? "");
-    if (attr === null) continue;
-    const value = (attr[1] ?? attr[2] ?? "").replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e);
+  for (const raw of classAttributeValues(markup)) {
+    const value = raw.replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e);
     for (const token of value.split(/\s+/)) if (token !== "" && isColourWithOpacity(token)) candidates.add(token);
   }
   if (candidates.size === 0) return [];
@@ -568,7 +631,16 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, m
     });
   }
   if (tailwind && tailwind.path && tailwind.css && markup !== "") {
-    const classes = tailwindClassesWithoutRule(markup, [tailwind.css, ...sheets]);
+    let classes = [];
+    try {
+      classes = tailwindClassesWithoutRule(markup, [tailwind.css, ...sheets]);
+    } catch (e) {
+      warnings.push({
+        code: "tailwind_class_check_failed",
+        message: `The check for Tailwind colour classes that produced no CSS could not run (${e instanceof Error ? e.message : String(e)}). Whether every colour class in this file has a rule in ${tailwind.path} is NOT known; the findings themselves are unaffected.`,
+        built: tailwind.path
+      });
+    }
     if (classes.length > 0) {
       warnings.push({
         code: "tailwind_class_without_rule",

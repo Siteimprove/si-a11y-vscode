@@ -20,7 +20,7 @@ export type UnresolvedKind = "attribute" | "text" | "element" | "class" | "repea
  * values of contract.js NAME. component.js strikes criteria and demotes failures
  * on exactly these.
  */
-export type ReservedName = "spread" | "register-spread" | "text" | "th" | "child";
+export type ReservedName = "spread" | "register-spread" | "text" | "th" | "#child";
 
 /**
  * What every Unresolved entry carries whatever its kind. `property` is set only
@@ -69,8 +69,10 @@ export interface UnresolvedText extends UnresolvedBase {
  * capitalised or dashed component name, `slot`, `component` (Vue `<component
  * :is>`), `svelte:element`, Svelte's render block, `ng-content`, a JSX const
  * holding JSX, `hidden` / `inert` when JSX sets one at runtime, or NAME.CHILD
- * for an expression child the source proves is an element and not text, where
- * the text placeholder stands in for an element.
+ * (`#child`, which none of those author-chosen names can spell)
+ * for an expression child the source proves is a graphic and not text (an svg,
+ * an img, a component imported from an icon package), where the text
+ * placeholder stands in for it.
  */
 export interface UnresolvedElement extends UnresolvedBase {
   kind: "element";

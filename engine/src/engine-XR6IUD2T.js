@@ -99,7 +99,7 @@ import {
   hasAttr,
   openingTag,
   textOf
-} from "./engine-7I5WY3MU.js";
+} from "./engine-A3J6WP2W.js";
 import {
   CONTROLS_INTERACTIVE,
   HREF_INTERACTIVE,
@@ -107,7 +107,7 @@ import {
   POINTER_HANDLER_ATTRS,
   UNRESOLVED_ATTR,
   __export
-} from "./engine-5TXKFHTJ.js";
+} from "./engine-IKMJQLZN.js";
 
 // src/coverage.js
 import { realpathSync } from "node:fs";
@@ -36668,6 +36668,12 @@ var OWN_RULE_IDS = Object.freeze({
   "2.1.1": ["si-interactive-01", "si-interactive-02", "si-interactive-03"]
 });
 function unmeasuredTargets(document) {
+  return uncheckedTargets(document).unmeasured;
+}
+function clippedTargets(document) {
+  return uncheckedTargets(document).clipped;
+}
+function uncheckedTargets(document) {
   const device = Device.standard();
   const all = elements(document);
   const labelledIds = new Set(all.filter((e) => e.name === "label").map((e) => attr(e, "for")).filter(Boolean));
@@ -36681,7 +36687,8 @@ function unmeasuredTargets(document) {
     if (parent === null) return false;
     return [...parent.children()].some((n) => Text.isText(n) && n.data.trim() !== "");
   };
-  const out = [];
+  const unmeasured = [];
+  const clipped = [];
   for (const el of all) {
     if (!isPointerTarget(el)) continue;
     if (["input", "select", "textarea"].includes(el.name) && labelled(el)) continue;
@@ -36690,12 +36697,15 @@ function unmeasuredTargets(document) {
       if (JSON.stringify(style.computed("display").value.toJSON()).includes('"none"')) continue;
     } catch {
     }
-    if (isClippedToNothing(style)) continue;
+    if (isClippedToNothing(style)) {
+      clipped.push(el);
+      continue;
+    }
     if (resolveDimension(style, "width").kind !== "absent" && resolveDimension(style, "height").kind !== "absent") continue;
     if (inlineInText(el)) continue;
-    out.push(el);
+    unmeasured.push(el);
   }
-  return out;
+  return { unmeasured, clipped };
 }
 function ruleIdsForCriterion(criterion) {
   return [...OWN_RULE_IDS[criterion] ?? []];
@@ -36879,9 +36889,11 @@ export {
   Request,
   Response,
   Page,
+  Style,
   extraChecks,
   runExtraChecks,
   unmeasuredTargets,
+  clippedTargets,
   ruleIdsForCriterion,
   extraRuleIds,
   inventory,

@@ -75,15 +75,22 @@ var NAME = Object.freeze(
     /** with KIND.REPEAT: header cells rendered from a list of unknown length */
     TH: "th",
     /**
-     * with KIND.ELEMENT: an expression child the source proves is an element or
-     * component, not text (`{item.icon}` over a literal array of `icon: <Icon />`);
-     * the text placeholder that stands in for it is not text for 1.4.3
+     * with KIND.ELEMENT: an expression child the source proves is a graphic, not
+     * text: an svg, an img or a component imported from an icon package
+     * (`{item.icon}` over a literal array of `icon: <CheckCircle />`);
+     * the text placeholder that stands in for it is not text for 1.4.3.
+     * Spelled with a `#`, which no identifier and no attribute name can hold:
+     * a KIND.ELEMENT entry is otherwise named by the author (a component, a
+     * const holding JSX), and `const child = <b>x</b>` passed as a prop was
+     * recorded under the name this one had, "child", so four criteria left
+     * `assessed` for the whole file
      */
-    CHILD: "child"
+    CHILD: "#child"
   }
 );
 var COMPONENT_ATTR = "data-si-component";
 var BRANCH_ATTR = "data-si-branch";
+var MOTION_OPACITY_ATTR = "data-si-motion-opacity";
 var MAX_REPEAT = 12;
 var NATIVELY_INTERACTIVE = /* @__PURE__ */ new Set([
   "button",
@@ -337,15 +344,18 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   "track",
   "wbr"
 ]);
-function element(name, attrs, unresolved, children = "") {
+var RESERVED_MARKERS = /* @__PURE__ */ new Set([MOTION_OPACITY_ATTR, UNRESOLVED_ATTR]);
+function element(name, attrs, unresolved, children = "", motionOpacity) {
   const parts = [];
   if (unresolved.length > 0) {
     const names = [...new Set(unresolved.map((u) => u.name))].join(" ");
     parts.push(`${UNRESOLVED_ATTR}="${escapeAttr(names)}"`);
   }
   for (const [k, v] of Object.entries(attrs)) {
+    if (RESERVED_MARKERS.has(k.toLowerCase())) continue;
     parts.push(v === "" ? k : `${k}="${escapeAttr(v)}"`);
   }
+  if (motionOpacity !== void 0) parts.push(`${MOTION_OPACITY_ATTR}="${escapeAttr(motionOpacity)}"`);
   if (unresolved.length > 0) {
     for (const u of unresolved) {
       if (u.kind !== KIND.ATTRIBUTE && u.kind !== KIND.CLASS) continue;
@@ -374,6 +384,7 @@ export {
   NAME,
   COMPONENT_ATTR,
   BRANCH_ATTR,
+  MOTION_OPACITY_ATTR,
   MAX_REPEAT,
   NATIVELY_INTERACTIVE,
   HREF_INTERACTIVE,
