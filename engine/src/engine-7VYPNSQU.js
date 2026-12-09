@@ -480,7 +480,60 @@ function findTailwindStylesheet(options = {}) {
     reason: `${configPath} exists and ${candidates.length} built css file(s) were found, but none look like Tailwind output: ${rejected.join("; ")}`
   };
 }
-function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind } = {}) {
+var COLOUR_UTILITY = /^(bg|text|border|ring|outline|fill|stroke|from|via|to|decoration|divide|placeholder|caret|accent)-(.+)$/;
+var TEXT_SIZE_NAME = /^(xs|sm|base|lg|\d*xl)$/;
+var GRADIENT_NAME = /^(gradient|linear|radial|conic)(-|$)/;
+var START_TAG = /<[A-Za-z][^\s>/]*((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
+var CLASS_ATTRIBUTE = /(?:^|\s)class\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+var CLASS_SELECTOR = /\.((?:\\[0-9a-fA-F]{1,6}\s?|\\[^\n]|[\w-]|[^\x00-\x7F])+)/g;
+var ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+function lastTopLevel(text, ch) {
+  let depth = 0;
+  let at = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "[" || c === "(") depth++;
+    else if (c === "]" || c === ")") depth = Math.max(0, depth - 1);
+    else if (c === ch && depth === 0) at = i;
+  }
+  return at;
+}
+function isColourWithOpacity(token) {
+  const utility = token.slice(lastTopLevel(token, ":") + 1).replace(/^!/, "").replace(/!$/, "");
+  const slash = lastTopLevel(utility, "/");
+  if (slash <= 0) return false;
+  if (!/^(\d+(\.\d+)?|\[[^\]]+\]|\([^)]+\))$/.test(utility.slice(slash + 1))) return false;
+  const m = COLOUR_UTILITY.exec(utility.slice(0, slash));
+  if (m === null) return false;
+  const prefix = m[1] ?? "";
+  const name = m[2] ?? "";
+  if (prefix === "text" && (TEXT_SIZE_NAME.test(name) || /^[[(]/.test(name))) return false;
+  if (prefix === "bg" && GRADIENT_NAME.test(name)) return false;
+  return true;
+}
+function tailwindClassesWithoutRule(markup, sheets) {
+  const candidates = /* @__PURE__ */ new Set();
+  for (const tag of markup.matchAll(START_TAG)) {
+    const attr = CLASS_ATTRIBUTE.exec(tag[1] ?? "");
+    if (attr === null) continue;
+    const value = (attr[1] ?? attr[2] ?? "").replace(/&(amp|lt|gt|quot|#39);/g, (e) => ENTITIES[e] ?? e);
+    for (const token of value.split(/\s+/)) if (token !== "" && isColourWithOpacity(token)) candidates.add(token);
+  }
+  if (candidates.size === 0) return [];
+  const defined = /* @__PURE__ */ new Set();
+  for (const sheet of sheets) {
+    for (const m of sheet.matchAll(CLASS_SELECTOR)) {
+      defined.add(
+        (m[1] ?? "").replace(
+          /\\([0-9a-fA-F]{1,6})\s?|\\([^\n])/g,
+          (_all, hex, ch) => hex !== void 0 ? String.fromCodePoint(Math.min(parseInt(hex, 16), 1114111)) : ch
+        )
+      );
+    }
+  }
+  return [...candidates].filter((token) => !defined.has(token));
+}
+function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, markup = "", sheets = [] } = {}) {
   const warnings = [];
   if (refused.length > 0) {
     warnings.push({
@@ -513,6 +566,17 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind } 
       built: tailwind.path,
       newerSource: tailwind.staleAgainst
     });
+  }
+  if (tailwind && tailwind.path && tailwind.css && markup !== "") {
+    const classes = tailwindClassesWithoutRule(markup, [tailwind.css, ...sheets]);
+    if (classes.length > 0) {
+      warnings.push({
+        code: "tailwind_class_without_rule",
+        message: `${classes.length} Tailwind colour class(es) in this file produced no CSS: ${classes.join(", ")}. The built stylesheet ${tailwind.path} has no rule for them, so the colour each was meant to set is NOT applied, and contrast (1.4.3, 1.4.11) for that element and the text inside it may have been assessed against the wrong colour; a clean result says nothing about it. Either the stylesheet is older than this file (rebuild, for example \`npm run build\`, and check again), or Tailwind could not generate the class: an opacity modifier on a colour defined as a CSS variable (\`surface: 'var(--brand-surface)'\`) generates nothing. Then define the colour in a form that takes an opacity (\`rgb(var(--brand-surface-rgb) / <alpha-value>)\`) or drop the modifier, rebuild and check again.`,
+        classes,
+        built: tailwind.path
+      });
+    }
   }
   const modules = resolved.filter((p) => /\.module\.css$/i.test(p));
   if (modules.length > 0) {

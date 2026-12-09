@@ -28,7 +28,7 @@ import {
 } from "./engine-BCZWJKZC.js";
 import {
   repositoryRootFor
-} from "./engine-72DELKHO.js";
+} from "./engine-7VYPNSQU.js";
 import {
   createNotes,
   errorMessage
@@ -402,15 +402,7 @@ function isMotionImport(ast, local) {
   }
   return false;
 }
-function literalOpacity(attributes, prop) {
-  let attr;
-  for (const a of attributes) {
-    if (a.type === "JSXAttribute" && a.name.type === "JSXIdentifier" && a.name.name === prop) attr = a;
-  }
-  if (attr === void 0) return null;
-  if (attr.value?.type !== "JSXExpressionContainer") return void 0;
-  const object = unwrap(attr.value.expression);
-  if (!object || object.type !== "ObjectExpression") return void 0;
+function objectOpacity(object) {
   let opacity = null;
   for (const p of object.properties) {
     if (p.type !== "ObjectProperty" || p.computed) return void 0;
@@ -422,22 +414,74 @@ function literalOpacity(attributes, prop) {
   }
   return opacity;
 }
+function branchOpacities(node) {
+  const n = unwrap(node);
+  if (!n) return void 0;
+  if (n.type === "ObjectExpression") {
+    const opacity = objectOpacity(n);
+    return opacity === void 0 ? void 0 : [opacity];
+  }
+  if (n.type === "NullLiteral" || n.type === "BooleanLiteral" && !n.value) return [null];
+  if (n.type === "Identifier" && n.name === "undefined") return [null];
+  if (n.type === "ConditionalExpression") {
+    const a = branchOpacities(n.consequent);
+    const b = branchOpacities(n.alternate);
+    return a && b ? [...a, ...b] : void 0;
+  }
+  if (n.type === "LogicalExpression" && n.operator === "&&") {
+    const right = branchOpacities(n.right);
+    return right ? [null, ...right] : void 0;
+  }
+  return void 0;
+}
+function propOpacities(attributes, prop, ctx) {
+  let attr;
+  for (const a of attributes) {
+    if (a.type === "JSXAttribute" && a.name.type === "JSXIdentifier" && a.name.name === prop) attr = a;
+  }
+  if (attr === void 0) return { values: [null], source: null };
+  if (attr.value?.type !== "JSXExpressionContainer") return void 0;
+  const expression = unwrap(attr.value.expression);
+  if (!expression) return void 0;
+  const conditional = expression.type === "ConditionalExpression" || expression.type === "LogicalExpression";
+  if (!conditional && expression.type !== "ObjectExpression") return void 0;
+  const values = branchOpacities(expression);
+  if (values === void 0) return void 0;
+  if (!conditional) return { values, source: null };
+  const text = ctx.source.slice(Number(expression.start), Number(expression.end));
+  return { values, source: text.replace(/\s+/g, " ") };
+}
 var partial = (x) => typeof x === "number" && x > 0 && x < 1;
+function lowestPartial(values) {
+  const found = (
+    /** @type {number[]} */
+    values.filter(partial)
+  );
+  return found.length === 0 ? null : Math.min(...found);
+}
+var whenBranch = (prop, source) => source === null ? "" : `; it is the lowest branch of \`${prop}={${source}}\` and applies when the condition selects that branch`;
 function motionRestingOpacity(name, attributes, ctx) {
   if (!isMotionImport(ctx.ast, name.slice(0, name.indexOf(".")))) return null;
   if (attributes.some((a) => a.type === "JSXSpreadAttribute")) return null;
-  const animate = literalOpacity(attributes, "animate");
-  const whileInView = literalOpacity(attributes, "whileInView");
+  const animate = propOpacities(attributes, "animate", ctx);
+  const whileInView = propOpacities(attributes, "whileInView", ctx);
   if (animate === void 0 || whileInView === void 0) return null;
-  if (typeof animate === "number") {
-    return partial(animate) ? { opacity: animate, prop: "animate", until: "it is the state the element rests in" } : null;
+  const resting = lowestPartial(animate.values);
+  if (resting !== null) {
+    return {
+      opacity: resting,
+      prop: "animate",
+      until: `it is the state the element rests in${whenBranch("animate", animate.source)}`
+    };
   }
-  const initial = literalOpacity(attributes, "initial");
-  if (typeof initial !== "number" || !partial(initial)) return null;
+  if (animate.values.some((v) => v !== null)) return null;
+  const initial = propOpacities(attributes, "initial", ctx);
+  const held = initial === void 0 ? null : lowestPartial(initial.values);
+  if (initial === void 0 || held === null) return null;
   return {
-    opacity: initial,
+    opacity: held,
     prop: "initial",
-    until: whileInView === null ? "no literal `animate` opacity replaces it" : "it holds until the element scrolls into view (`whileInView`)"
+    until: (whileInView.values.every((v) => v === null) ? "no literal `animate` opacity replaces it" : "it holds until the element scrolls into view (`whileInView`)") + whenBranch("initial", initial.source)
   };
 }
 

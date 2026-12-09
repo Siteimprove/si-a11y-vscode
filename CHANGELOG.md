@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.53 — 2026-12-09
+
+Engine 1.1.44 bundled.
+
+- Engine: a Tailwind colour class with an opacity modifier that produced no CSS, such as
+  `bg-surface/95` on a colour defined as a CSS variable, raises a warning naming the class.
+  The element had been assessed against the wrong background without a word.
+- Engine: a resting opacity behind a conditional, as in
+  `initial={reduced ? false : { opacity: 0.5 }}`, is assessed at the lowest value a visitor
+  can get.
+- Engine: `<select>{children}</select>` and similar elements whose children come from an
+  expression are listed for review, not failed for owning no children.
+- The README states that a component is checked without the page around it, so a colour
+  that reaches it from a parent component is not seen.
+
 ## 1.8.52 — 2026-12-08
 
 Engine 1.1.43 bundled.

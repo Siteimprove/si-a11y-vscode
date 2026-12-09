@@ -21,6 +21,12 @@ is provided expressly or implied. The engine checks statically, without a browse
 it cannot check, and anything that depends on how the page renders or behaves, need a person and
 testing with assistive technology. Every report says so.
 
+It checks one file at a time. A component is assessed without the page around it, so a colour
+that reaches it from a parent component is not seen: a light card placed inside a dark section
+can render light text on a white background and still be reported clean, and text meant for a
+dark section can be reported as low contrast when its component is checked alone. Check the
+file that composes the page as well, and look at the rendered page.
+
 This is the VS Code equivalent of the si-a11y Kiro power (MCP server + steering + on-save
 hook):
 

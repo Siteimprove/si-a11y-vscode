@@ -6992,10 +6992,10 @@ function explain(criterion) {
 // src/frameworks/index.js
 import { extname, basename } from "node:path";
 var REGISTRY = [
-  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-VFH5VRDZ.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
+  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-ICHPSTZ7.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
   { ext: [".vue"], id: "vue", load: () => import("./engine-FSPX6S4Y.js"), fn: "transformVue", label: "Vue single-file component" },
   { ext: [".svelte"], id: "svelte", load: () => import("./engine-AYMHESCT.js"), fn: "transformSvelte", label: "Svelte component" },
-  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-I4V5H73V.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
+  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-Z6ZZZEU2.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
 ];
 var ANGULAR_SIGNAL = /\*ng[A-Z]\w*|\[\([\w.-]+\)\]|\[(?:attr\.|class\.|style\.|[\w.-]+)\]="|\(\w[\w.-]*\)="|@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b|\bng-template\b|\[ngClass\]|\[ngStyle\]|\bngModel\b|\brouterLink\b/;
 function isAngularTemplate(source, file) {
@@ -7188,6 +7188,9 @@ function whyUndecidable(f, unresolved = []) {
   if (f.engines?.alfa?.rule === "sia-r68" && (isComponentStandIn || marks?.componentWithin === true)) {
     return "This element's required children come from components whose rendered markup was not resolved, so it only appears to own nothing. Verify the rendered structure.";
   }
+  if (f.engines?.alfa?.rule === "sia-r68" && (names.includes(NAME.TEXT) || names.includes(NAME.CHILD))) {
+    return "This element's children come from an expression the engine cannot read, so it cannot tell whether the children its role requires are present. Verify the rendered structure.";
+  }
   if (PAINT_CRITERIA.has(criterion) && names.some((n) => PAINT_ATTRS.has(n.toLowerCase()))) {
     return "This element's classes or inline styles are partly computed at runtime, so the engine assessed the literal ones together \u2014 a combination the page may never render. Check the colours of each state as it is actually painted.";
   }
@@ -7197,7 +7200,7 @@ function whyUndecidable(f, unresolved = []) {
   return null;
 }
 var messageOf3 = (e) => typeof e === "object" && e !== null && "message" in e && e.message != null ? String(e.message) : String(e);
-async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-HASPFLMT.js") } = {}) {
+async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-OP4U7GNA.js"), markup = "" } = {}) {
   const parts = [];
   const warnings = [];
   let stylesheets = null;
@@ -7238,7 +7241,7 @@ async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRo
         }
       }
       if (typeof css.cssWarnings === "function") {
-        warnings.push(...css.cssWarnings({ ...r, tailwind }) ?? []);
+        warnings.push(...css.cssWarnings({ ...r, tailwind, markup, sheets: [...parts, explicitCss] }) ?? []);
       }
     }
   }
@@ -7277,7 +7280,8 @@ async function assessComponent({ source, file, css = "", projectRoot, answers = 
     file,
     css,
     t.inlineCss,
-    typeof projectRoot === "string" && projectRoot.trim() !== "" ? projectRoot : void 0
+    typeof projectRoot === "string" && projectRoot.trim() !== "" ? projectRoot : void 0,
+    { markup: t.html }
   );
   const result = await assess({ html: t.html, css: styles.css, answers });
   if ("error" in result) return { ...result, framework: t.framework };

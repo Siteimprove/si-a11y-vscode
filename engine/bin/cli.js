@@ -6,13 +6,13 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-XWR2KKKF.js";
+} from "../src/engine-EVD5ZYK4.js";
 import {
   assess,
   assessComponent,
   isFrameworkFile,
   templateSyntaxNotes
-} from "../src/engine-7NRCKXUL.js";
+} from "../src/engine-3DXZ22KG.js";
 import {
   CONFIG_FILE,
   IGNORE_FILE,
@@ -41,7 +41,7 @@ import {
   renderSkipText,
   renderTrailerText
 } from "../src/engine-P7XRTVGJ.js";
-import "../src/engine-72DELKHO.js";
+import "../src/engine-7VYPNSQU.js";
 import "../src/engine-AJX6UXP2.js";
 import "../src/engine-D2JOPX7C.js";
 import {
