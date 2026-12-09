@@ -5,18 +5,21 @@ import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
 import {
   emptyReport
-} from "../src/engine-P7XRTVGJ.js";
+} from "../src/engine-CDP75HAD.js";
 import {
   relatedMarkup
-} from "../src/engine-4FHEGIQM.js";
+} from "../src/engine-5CNHAIG2.js";
 import "../src/engine-BLBDJOHM.js";
-import "../src/engine-OHF2GPHJ.js";
 import {
   projectRootFor
-} from "../src/engine-C4RFJYSI.js";
+} from "../src/engine-24LBYBHY.js";
+import "../src/engine-OHF2GPHJ.js";
 import "../src/engine-AJX6UXP2.js";
 import "../src/engine-2IUTDS7D.js";
-import "../src/engine-O5JLHGAJ.js";
+import "../src/engine-7HM4EPMZ.js";
+import {
+  shownPath
+} from "../src/engine-IRQHBFB6.js";
 import "../src/engine-IKMJQLZN.js";
 
 // bin/check-related.js
@@ -24,8 +27,14 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-var jsonMode = process.argv.slice(2).includes("--json");
-var args = process.argv.slice(2).filter((a) => !/^--(host|trigger)=/.test(a) && a !== "--json");
+var argv = process.argv.slice(2);
+var endOfOptions = argv.indexOf("--");
+var options = endOfOptions === -1 ? argv : argv.slice(0, endOfOptions);
+var jsonMode = options.includes("--json");
+var args = [
+  ...options.filter((a) => !/^--(host|trigger)=/.test(a) && a !== "--json"),
+  ...endOfOptions === -1 ? [] : argv.slice(endOfOptions + 1)
+];
 if (args.length === 0) {
   console.error("usage: check-related <changed-file> [...more]");
   process.exit(0);
@@ -44,30 +53,30 @@ for (const raw of args) {
       toCheck.add(file);
       continue;
     }
-    const decision = `${raw} saved \u2014 the file is not on disk; nothing re-checked`;
+    const decision = `${shownPath(raw)} saved \u2014 the file is not on disk; nothing re-checked`;
     say(`si-a11y: ${decision}`);
     decisions.push(decision);
     continue;
   }
   if (related.files.length === 0) {
-    const decision = `${raw} saved \u2014 ${related.how}`;
+    const decision = `${shownPath(raw)} saved \u2014 ${related.how}`;
     say(`si-a11y: ${decision}`);
     decisions.push(decision);
     continue;
   }
-  say(`si-a11y: ${raw} changed \u2014 re-checking ${related.files.length} markup file(s): ${related.how}`);
+  say(`si-a11y: ${shownPath(raw)} changed \u2014 re-checking ${related.files.length} markup file(s): ${related.how}`);
   for (const f of related.files) toCheck.add(f);
 }
 if (toCheck.size === 0) {
   if (jsonMode) {
-    const { SCHEMA_VERSION } = await import("../src/engine-NGX44JK4.js");
+    const { SCHEMA_VERSION } = await import("../src/engine-3SF2SQTX.js");
     process.stdout.write(`${JSON.stringify(emptyReport(decisions.join(" "), SCHEMA_VERSION), null, 2)}
 `);
   }
   process.exit(0);
 }
 var cli = join(dirname(fileURLToPath(import.meta.url)), "cli.js");
-var flags = process.argv.slice(2).filter((a) => /^--(host|trigger)=/.test(a));
+var flags = options.filter((a) => /^--(host|trigger)=/.test(a));
 if (jsonMode) flags.push("--json");
-var r = spawnSync(process.execPath, [cli, "check", ...flags, ...toCheck], { stdio: "inherit" });
+var r = spawnSync(process.execPath, [cli, "check", ...flags, "--", ...toCheck], { stdio: "inherit" });
 process.exit(r.status ?? 0);

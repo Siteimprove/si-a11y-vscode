@@ -789,7 +789,10 @@ async function checkDocument(context, document, { timeoutMs = CHECK_TIMEOUT_MS }
   const file = document.fileName;
   lastChecked.set(file, Date.now());
   const { key, seq, controller } = beginRun(document);
-  const { error, stdout, stderr, timedOut, aborted } = await runCli(context, ["check", "--json", file], path.dirname(file), {
+  // `--` ends the CLI's options: `file` is a file, whatever its name starts with
+  // (security assessment before publication, S4). It is VS Code's own fsPath and
+  // so absolute; an engine older than the marker drops it and reads the path as before.
+  const { error, stdout, stderr, timedOut, aborted } = await runCli(context, ["check", "--json", "--", file], path.dirname(file), {
     timeoutMs,
     signal: controller.signal,
   });

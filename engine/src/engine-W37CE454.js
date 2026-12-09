@@ -4,22 +4,35 @@ import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
 import {
   renderBlockMessage
-} from "./engine-P7XRTVGJ.js";
+} from "./engine-CDP75HAD.js";
 import {
   cleanAbsolute,
-  fileInsideRoot
-} from "./engine-O5JLHGAJ.js";
+  fileInsideRoot,
+  projectWalk
+} from "./engine-7HM4EPMZ.js";
 import {
   extraRuleIds,
   inventory
-} from "./engine-XR6IUD2T.js";
+} from "./engine-A3ZTXC3Q.js";
 import {
   criteria
-} from "./engine-A3J6WP2W.js";
+} from "./engine-4APW4FE3.js";
+import {
+  CLAUSE_MAX,
+  DETAIL_MAX,
+  PATH_MAX,
+  literal,
+  oneLine,
+  plain,
+  quoted,
+  shownList,
+  shownPath,
+  ticked
+} from "./engine-IRQHBFB6.js";
 
 // src/ignore.js
 import { readFileSync, existsSync } from "node:fs";
-import { dirname, resolve, relative, sep } from "node:path";
+import { resolve, relative, sep } from "node:path";
 
 // src/suppressible-ids.js
 var ruleIds = /* @__PURE__ */ new Set([...inventory.map((r) => r.id), ...extraRuleIds]);
@@ -28,13 +41,75 @@ var isRuleId = (id) => ruleIds.has(id);
 
 // src/ignore.js
 var IGNORE_FILE = ".a11yignore";
-var MAX_DEPTH = 12;
 var GLOBSTAR = "@@SI_A11Y_GLOBSTAR@@";
 var posix = (p) => p.split(sep).join("/");
 var REASON_LINE = /^#\s*reason\s*:\s*(.*)$/i;
 var CRITERION_SHAPED = /^\d+\.\d+\.\d+$/;
 var RULE_SHAPED = /^(sia|si)-[A-Za-z0-9-]*$/;
 var messageOf = (e) => e instanceof Error ? e.message : String(e);
+var REGEX_MAX_LENGTH = 200;
+function unsafeRegexReason(src) {
+  if (src.length > REGEX_MAX_LENGTH) {
+    return `it is ${src.length} characters long and the limit is ${REGEX_MAX_LENGTH}`;
+  }
+  const open = [];
+  const mark = () => {
+    if (open.length > 0) open[open.length - 1] = true;
+  };
+  const countAt = (at) => {
+    const m = /^\{\d+(?:,\d*)?\}/.exec(src.slice(at, at + 24));
+    return m === null ? 0 : m[0].length;
+  };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (c === "\\") {
+      const next = src[i + 1] ?? "";
+      if (/[1-9]/.test(next) || next === "k" && src[i + 2] === "<") {
+        return "it holds a backreference (`\\1` to `\\9` or `\\k<name>`), which is not accepted";
+      }
+      i++;
+      continue;
+    }
+    if (c === "[") {
+      i++;
+      while (i < src.length && src[i] !== "]") {
+        if (src[i] === "\\") i++;
+        i++;
+      }
+      continue;
+    }
+    if (c === "(") {
+      open.push(false);
+      if (src[i + 1] === "?") {
+        const head = /^\?(?:[:=!]|<[=!]|<[A-Za-z_$][\w$]*>)/.exec(src.slice(i + 1, i + 64));
+        i += head === null ? 1 : head[0].length;
+      }
+      continue;
+    }
+    if (c === ")") {
+      const inner = open.pop() ?? false;
+      const after = src[i + 1] ?? "";
+      const repeated = after === "*" || after === "+" || after === "{" && countAt(i + 1) > 0;
+      if (repeated && inner) {
+        return "a group followed by `*`, `+` or a `{...}` count itself contains `*`, `+`, `?` or a `{...}` count (nested quantifiers such as `(a+)+` or `(.*)*` can take exponential time on one path)";
+      }
+      if (inner) mark();
+      continue;
+    }
+    if (c === "*" || c === "+" || c === "?") {
+      mark();
+      continue;
+    }
+    if (c === "{") {
+      const length = countAt(i);
+      if (length > 0) {
+        mark();
+        i += length - 1;
+      }
+    }
+  }
+  return null;
+}
 function compile(line, base, source, meta = {}) {
   const text = line.trim();
   if (text === "" || text.startsWith("#")) return null;
@@ -45,10 +120,12 @@ function compile(line, base, source, meta = {}) {
   if (body.startsWith("re:")) {
     const src = body.slice(3).trim();
     if (src === "") return { error: "`re:` names no regular expression (an empty one would match every path)", source, raw: text };
+    const unsafe = unsafeRegexReason(src);
+    if (unsafe !== null) return { error: `\`re:\` expression refused: ${unsafe}`, source, raw: text };
     try {
       return { negate, regex: new RegExp(src), base, source, raw: text, kind: "regex", ...meta };
     } catch (e) {
-      return { error: `invalid regular expression \`${src}\`: ${messageOf(e)}`, source, raw: text };
+      return { error: `invalid regular expression ${ticked(src, PATH_MAX)}: ${oneLine(messageOf(e), CLAUSE_MAX)}`, source, raw: text };
     }
   }
   const dirOnly = body.endsWith("/");
@@ -71,10 +148,10 @@ function classifyEntry(text) {
     return { kind, id: body };
   }
   if (CRITERION_SHAPED.test(body)) {
-    return { error: `\`${body}\` is not a WCAG 2.2 A/AA success criterion id` };
+    return { error: `${ticked(body)} is not a WCAG 2.2 A/AA success criterion id` };
   }
   if (RULE_SHAPED.test(body)) {
-    return { error: `\`${body}\` is not a rule id this engine runs` };
+    return { error: `${ticked(body)} is not a rule id this engine runs` };
   }
   return { kind: "path" };
 }
@@ -143,7 +220,7 @@ function readIgnoreText(text, base, source) {
   return { rules, suppressions, invalid };
 }
 function describeInvalidLine(entry) {
-  return `${entry.source} line ${entry.line}: \`${entry.text}\` \u2014 ${entry.problem} \u2014 that line was skipped.`;
+  return `${shownPath(entry.source)} line ${entry.line}: ${ticked(entry.text, PATH_MAX)} \u2014 ${entry.problem} \u2014 that line was skipped.`;
 }
 function loadIgnoreRules(fromDir = process.cwd()) {
   const warnings = [];
@@ -155,22 +232,24 @@ function loadIgnoreRules(fromDir = process.cwd()) {
     return { rules: [], suppressions: [], sources: [], warnings, invalid: [] };
   }
   const found = [];
-  let dir = start;
-  for (let depth = 0; depth < MAX_DEPTH; depth++) {
+  const walk = projectWalk(start);
+  if (walk.home !== null && existsSync(resolve(walk.home, IGNORE_FILE))) {
+    warnings.push(
+      `Did not read ${shownPath(resolve(walk.home, IGNORE_FILE))}: it is in the home directory, which is not a project, and a file there would govern every project beneath it \u2014 its rules do not apply. Put ${IGNORE_FILE} in the project (at its repository's root or below).`
+    );
+  }
+  for (const dir of walk.dirs) {
     const candidate = resolve(dir, IGNORE_FILE);
     if (existsSync(candidate)) {
       const real = fileInsideRoot(candidate, dir);
       if (real === null) {
         warnings.push(
-          `Did not read ${candidate}: it is not a regular file inside ${dir} (a symlink pointing outside that directory, or not a file) \u2014 its rules do not apply.`
+          `Did not read ${shownPath(candidate)}: it is not a regular file inside ${shownPath(dir)} (a symlink pointing outside that directory, or not a file) \u2014 its rules do not apply.`
         );
       } else {
         found.push({ file: candidate, real, base: dir });
       }
     }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
   }
   found.reverse();
   const rules = [];
@@ -182,7 +261,7 @@ function loadIgnoreRules(fromDir = process.cwd()) {
     try {
       text = readFileSync(real, "utf8");
     } catch (e) {
-      warnings.push(`Could not read ${file}: ${messageOf(e)}`);
+      warnings.push(`Could not read ${shownPath(file)}: ${oneLine(messageOf(e), CLAUSE_MAX)}`);
       continue;
     }
     sources.push(file);
@@ -252,7 +331,7 @@ function sampleIgnore() {
 
 // src/config.js
 import { readFileSync as readFileSync2, existsSync as existsSync2 } from "node:fs";
-import { join, dirname as dirname2, resolve as resolve2, relative as relative2, parse, sep as sep2, isAbsolute } from "node:path";
+import { join, dirname, resolve as resolve2, relative as relative2, parse, sep as sep2, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/json-locate.js
@@ -270,7 +349,7 @@ function jsonErrorIndex(text) {
   const ws = () => {
     while (i < n && (text[i] === " " || text[i] === "	" || text[i] === "\n" || text[i] === "\r")) i++;
   };
-  const literal = (word) => {
+  const literal2 = (word) => {
     for (let k = 0; k < word.length; k++) if (at(i + k) !== word[k]) return bad(i + k);
     i += word.length;
     return true;
@@ -327,9 +406,9 @@ function jsonErrorIndex(text) {
     if (c === "{") return object();
     if (c === "[") return array();
     if (c === '"') return string();
-    if (c === "t") return literal("true");
-    if (c === "f") return literal("false");
-    if (c === "n") return literal("null");
+    if (c === "t") return literal2("true");
+    if (c === "f") return literal2("false");
+    if (c === "n") return literal2("null");
     if (c === "-" || DIGIT.test(c)) return number();
     return bad(i);
   };
@@ -411,17 +490,19 @@ var isPattern = (p) => typeof p === "string" && p.trim() !== "";
 var messageOf2 = (e) => e instanceof Error ? e.message : String(e);
 var parserMessage = (e) => messageOf2(e).replace(/\s*\(line \d+ column \d+\)$/, "");
 function describeConfigProblem(problem) {
+  const file = shownPath(problem.file);
   switch (problem.kind) {
     case "unparseable":
-      return problem.line === void 0 ? `${problem.file} is not valid JSON (the position could not be located): ${problem.parser}` : `${problem.file} is not valid JSON at line ${problem.line}, column ${problem.column}: ${problem.parser}`;
+      return problem.line === void 0 ? `${file} is not valid JSON (the position could not be located): ${oneLine(problem.parser, CLAUSE_MAX)}` : `${file} is not valid JSON at line ${problem.line}, column ${problem.column}: ${oneLine(problem.parser, CLAUSE_MAX)}`;
     case "empty":
-      return `${problem.file} is empty`;
+      return `${file} is empty`;
     case "unreadable":
-      return `${problem.file} could not be read: ${(problem.problems ?? []).join("; ")}`;
+      return `${file} could not be read: ${oneLine((problem.problems ?? []).join("; "), CLAUSE_MAX)}`;
     default:
-      return `${problem.file} has invalid fields: ${(problem.problems ?? []).join("; ")}`;
+      return `${file} has invalid fields: ${(problem.problems ?? []).join("; ")}`;
   }
 }
+var lit = (v) => typeof v === "string" ? literal(v) : plain(JSON.stringify(v) ?? String(v));
 var UNUSABLE = /* @__PURE__ */ new Set(["unparseable", "empty", "unreadable"]);
 var DEFAULTS = {
   // "advisory" — report, never fail. "block" — fail on enforced criteria only.
@@ -443,8 +524,8 @@ function compileIgnoreList(patterns, base, source) {
   const problems = [];
   for (const pattern of patterns) {
     const rule = compile(pattern, base, source);
-    if (rule === null) problems.push(`"ignore" entry ${JSON.stringify(pattern)} reads as a comment or blank line \u2014 skipped`);
-    else if ("error" in rule) problems.push(`"ignore" entry ${JSON.stringify(pattern)}: ${rule.error} \u2014 skipped`);
+    if (rule === null) problems.push(`"ignore" entry ${lit(pattern)} reads as a comment or blank line \u2014 skipped`);
+    else if ("error" in rule) problems.push(`"ignore" entry ${lit(pattern)}: ${rule.error} \u2014 skipped`);
     else rules.push(rule);
   }
   return { rules, problems };
@@ -460,7 +541,7 @@ function readSwitch(value) {
   return null;
 }
 var KNOWN_KEYS = /* @__PURE__ */ new Set(["$schema", "mode", "enforce", "levels", "ignore", "telemetry"]);
-var describe = (v) => v === null ? "null" : Array.isArray(v) ? "an array" : typeof v === "object" ? "an object" : `${typeof v} ${JSON.stringify(v)}`;
+var describe = (v) => v === null ? "null" : Array.isArray(v) ? "an array" : typeof v === "object" ? "an object" : `${typeof v} ${lit(v)}`;
 function validateConfig(parsed) {
   const problems = [];
   const config = { ...DEFAULTS };
@@ -483,7 +564,7 @@ function validateConfig(parsed) {
       config.enforce = [...new Set(listed.filter(isCriterion))];
       if (unknown.length > 0) {
         problems.push(
-          `"enforce" lists ${unknown.length === 1 ? "an id that is" : "ids that are"} not WCAG 2.2 A/AA criteria: ${unknown.map((u) => JSON.stringify(u)).join(", ")} \u2014 not enforced` + (config.enforce.length > 0 ? ` (the other ${config.enforce.length} still are)` : "")
+          `"enforce" lists ${unknown.length === 1 ? "an id that is" : "ids that are"} not WCAG 2.2 A/AA criteria: ${shownList(unknown, { show: lit })} \u2014 not enforced` + (config.enforce.length > 0 ? ` (the other ${config.enforce.length} still are)` : "")
         );
       }
     }
@@ -499,19 +580,19 @@ function validateConfig(parsed) {
       const badValues = [];
       for (const [id, value] of Object.entries(parsed.levels)) {
         if (!isLevelId(id)) unknownIds.push(id);
-        else if (!isLevel(value)) badValues.push(`${JSON.stringify(id)}: ${describe(value)}`);
+        else if (!isLevel(value)) badValues.push(`${lit(id)}: ${describe(value)}`);
         else config.levels[id] = value;
       }
       const kept = Object.keys(config.levels).length;
       const others = kept > 0 ? ` (the other ${kept} still ${kept === 1 ? "applies" : "apply"})` : "";
       if (unknownIds.length > 0) {
         problems.push(
-          `"levels" has ${unknownIds.length === 1 ? "a key that is" : "keys that are"} not a WCAG 2.2 A/AA criterion or an engine rule id: ${unknownIds.map((u) => JSON.stringify(u)).join(", ")} \u2014 read as the default level, "warn"${others}`
+          `"levels" has ${unknownIds.length === 1 ? "a key that is" : "keys that are"} not a WCAG 2.2 A/AA criterion or an engine rule id: ${shownList(unknownIds, { show: lit })} \u2014 read as the default level, "warn"${others}`
         );
       }
       if (badValues.length > 0) {
         problems.push(
-          `"levels" has ${badValues.length === 1 ? "a value that is" : "values that are"} not "block", "warn" or "off": ${badValues.join(", ")} \u2014 read as the default level, "warn"${others}`
+          `"levels" has ${badValues.length === 1 ? "a value that is" : "values that are"} not "block", "warn" or "off": ${shownList(badValues, { show: String })} \u2014 read as the default level, "warn"${others}`
         );
       }
     }
@@ -532,7 +613,7 @@ function validateConfig(parsed) {
       config.ignore = listed.filter(isPattern);
       if (bad.length > 0) {
         problems.push(
-          `"ignore" has ${bad.length} ${bad.length === 1 ? "entry" : "entries"} that ${bad.length === 1 ? "is" : "are"} not a non-empty string: ${bad.map((b) => JSON.stringify(b)).join(", ")} \u2014 skipped`
+          `"ignore" has ${bad.length} ${bad.length === 1 ? "entry" : "entries"} that ${bad.length === 1 ? "is" : "are"} not a non-empty string: ${shownList(bad, { show: lit })} \u2014 skipped`
         );
       }
     }
@@ -547,7 +628,7 @@ function validateConfig(parsed) {
   const unknownKeys = Object.keys(parsed).filter((k) => !KNOWN_KEYS.has(k));
   if (unknownKeys.length > 0) {
     problems.push(
-      `unknown ${unknownKeys.length === 1 ? "key" : "keys"} ${unknownKeys.map((k) => JSON.stringify(k)).join(", ")} (known: mode, enforce, levels, ignore, telemetry) \u2014 ignored`
+      `unknown ${unknownKeys.length === 1 ? "key" : "keys"} ${shownList(unknownKeys, { show: lit })} (known: mode, enforce, levels, ignore, telemetry) \u2014 ignored`
     );
   }
   return { config, problems };
@@ -591,20 +672,17 @@ function resolveConfig(from) {
       from
     );
   }
-  let dir = start;
   const refused = [];
   const withRefused = (own) => [...refused, ...own ? [own] : []].join(" ") || void 0;
-  for (let depth = 0; depth < 12; depth++) {
+  const walk = projectWalk(start);
+  for (const dir of walk.dirs) {
     const candidate = join(dir, CONFIG_FILE);
     if (existsSync2(candidate)) {
       const file = fileInsideRoot(candidate, dir);
       if (file === null) {
         refused.push(
-          `Did not read ${candidate}: it is not a regular file inside ${dir} (a symlink pointing outside that directory, or not a file); the walk continued to the parent directory.`
+          `Did not read ${shownPath(candidate)}: it is not a regular file inside ${shownPath(dir)} (a symlink pointing outside that directory, or not a file); the walk continued to the parent directory.`
         );
-        const parent2 = dirname2(dir);
-        if (parent2 === dir) break;
-        dir = parent2;
         continue;
       }
       const unusable = readConfigText(file, candidate);
@@ -627,7 +705,7 @@ function resolveConfig(from) {
       const compiled = compileIgnoreList(config.ignore, dir, candidate);
       problems.push(...compiled.problems);
       const warning2 = withRefused(
-        problems.length === 0 ? void 0 : `Invalid ${candidate}: ${problems.join("; ")}. Advisory defaults apply to each invalid field.`
+        problems.length === 0 ? void 0 : `Invalid ${shownPath(candidate)}: ${problems.join("; ")}. Advisory defaults apply to each invalid field.`
       );
       const problem = problems.length === 0 ? void 0 : { file: candidate, kind: "invalid", problems };
       return withIgnore(
@@ -635,9 +713,11 @@ function resolveConfig(from) {
         start
       );
     }
-    const parent = dirname2(dir);
-    if (parent === dir) break;
-    dir = parent;
+  }
+  if (walk.home !== null && existsSync2(join(walk.home, CONFIG_FILE))) {
+    refused.push(
+      `Did not read ${shownPath(join(walk.home, CONFIG_FILE))}: it is in the home directory, which is not a project, and a file there would govern every project beneath it. Put ${CONFIG_FILE} in the project (at its repository's root or below).`
+    );
   }
   const root = start;
   const warning = withRefused(void 0);
@@ -673,7 +753,7 @@ function defaultIgnoreBase(dir) {
   let current = dir;
   for (; ; ) {
     if (existsSync2(join(current, ".git")) || existsSync2(join(current, "package.json"))) return current;
-    const parent = dirname2(current);
+    const parent = dirname(current);
     if (parent === current) return parse(current).root;
     current = parent;
   }
@@ -747,7 +827,7 @@ function annotateEnforcement(result, filePath, loaded) {
         ...result.warnings ?? [],
         {
           code: "relative_file_path",
-          message: `\`file\` was given as a relative path (${filePath}). The engine runs from its own working directory, not your workspace, so the repository's .a11y-local.json and .a11yignore could NOT be located and were NOT applied. Call again with the ABSOLUTE path \u2014 failures on enforced criteria may be blocking stop orders.`
+          message: `\`file\` was given as a relative path (${shownPath(filePath)}). The engine runs from its own working directory, not your workspace, so the repository's .a11y-local.json and .a11yignore could NOT be located and were NOT applied. Call again with the ABSOLUTE path \u2014 failures on enforced criteria may be blocking stop orders.`
         }
       ],
       enforcement: { applied: false, reason: "relative file path" }
@@ -777,7 +857,7 @@ function annotateEnforcement(result, filePath, loaded) {
         ...result.warnings ?? [],
         {
           code: "invalid_file_path",
-          message: `\`file\` (${JSON.stringify(filePath)}) carries a NUL byte, which no file name may hold, so the repository's .a11y-local.json and .a11yignore were NOT located and were NOT applied. Call again with the file's real ABSOLUTE path \u2014 failures on enforced criteria may be blocking stop orders.`
+          message: `\`file\` (${quoted(filePath, PATH_MAX)}) carries a NUL byte, which no file name may hold, so the repository's .a11y-local.json and .a11yignore were NOT located and were NOT applied. Call again with the file's real ABSOLUTE path \u2014 failures on enforced criteria may be blocking stop orders.`
         }
       ],
       enforcement: { applied: false, reason: "file path carries a NUL byte" }
@@ -786,7 +866,7 @@ function annotateEnforcement(result, filePath, loaded) {
   let config = loaded;
   if (config === void 0) {
     try {
-      config = loadConfig(dirname2(absolute));
+      config = loadConfig(dirname(absolute));
     } catch {
       return result;
     }
@@ -805,7 +885,7 @@ function annotateEnforcement(result, filePath, loaded) {
   const ignored = suppression.ignored === void 0 ? {} : { ignored: suppression.ignored };
   const narrowed = suppression.ignored?.entries.filter((e) => e.enforced === true) ?? [];
   const narrowedNote = narrowed.length === 0 ? "" : ` ${narrowed.map(
-    (e) => e.kind === "level" ? `${CONFIG_FILE} sets \`${e.reason}\` while its "enforce" list names \`${e.id}\` (${e.suppressed} finding(s) here; ${e.source})` : `${IGNORE_FILE} suppresses \`${e.id}\` (${e.suppressed} finding(s) here; line ${e.line} of ${e.source}; reason: ${e.reason})`
+    (e) => e.kind === "level" ? `${CONFIG_FILE} sets \`${e.reason}\` while its "enforce" list names \`${e.id}\` (${e.suppressed} finding(s) here; ${shownPath(e.source)})` : `${IGNORE_FILE} suppresses \`${e.id}\` (${e.suppressed} finding(s) here; line ${e.line} of ${shownPath(e.source)}; reason: ${plain(e.reason, DETAIL_MAX)})`
   ).join(", ")}: those findings are enforced criteria that do not block in this result, so the gate is narrowed by that file. Nothing suppressed is a pass; the reason is the team's and reviewers see it in the repository.`;
   const levelsSummary = levelsSummaryOf(enforce, levels);
   const withLevels = levelsSummary === void 0 ? {} : { levels: levelsSummary };
@@ -842,7 +922,7 @@ function annotateEnforcement(result, filePath, loaded) {
   });
   const warnNote = levelsSummary === void 0 || levelsSummary.warn.length === 0 ? "" : ` "levels" sets ${levelsSummary.warn.map((id) => `\`${id}\``).join(", ")} to "warn": failures there are reported (marked \`enforcementLevel: "warn"\`) and never block.`;
   const noneAtBlock = levelsSummary === void 0 ? 'its "enforce" list is empty' : 'neither its "enforce" list nor its "levels" puts any criterion at "block"';
-  const gate = overridden === void 0 ? blocking > 0 || enforce.length > 0 ? `This repository enforces ${enforce.length} criteria in block mode (${config.source})` : `${config.source} sets block mode but ${noneAtBlock}, so no criterion can block` : enforce.length > 0 ? `${overrideSentence(config, overridden)} ${enforce.length} criteria are enforced here (listed in ${config.source})` : `${overrideSentence(config, overridden)} But ${config.source === null ? `no ${CONFIG_FILE} was found in this file's directory or above it and nothing is enforced` : config.problem !== void 0 && UNUSABLE.has(config.problem.kind) ? `nothing in ${config.source} applies (see the config_invalid warning) and nothing is enforced` : `${config.source} ${levelsSummary === void 0 ? 'has an empty "enforce" list' : 'puts no criterion at "block" in "enforce" or "levels"'}`}, so no criterion can block`;
+  const gate = overridden === void 0 ? blocking > 0 || enforce.length > 0 ? `This repository enforces ${enforce.length} criteria in block mode (${shownPath(config.source)})` : `${shownPath(config.source)} sets block mode but ${noneAtBlock}, so no criterion can block` : enforce.length > 0 ? `${overrideSentence(config, overridden)} ${enforce.length} criteria are enforced here (listed in ${shownPath(config.source)})` : `${overrideSentence(config, overridden)} But ${config.source === null ? `no ${CONFIG_FILE} was found in this file's directory or above it and nothing is enforced` : config.problem !== void 0 && UNUSABLE.has(config.problem.kind) ? `nothing in ${shownPath(config.source)} applies (see the config_invalid warning) and nothing is enforced` : `${shownPath(config.source)} ${levelsSummary === void 0 ? 'has an empty "enforce" list' : 'puts no criterion at "block" in "enforce" or "levels"'}`}, so no criterion can block`;
   return {
     ...result,
     ...ignored,
@@ -866,7 +946,7 @@ function annotateEnforcement(result, filePath, loaded) {
   };
 }
 function overrideSentence(config, override) {
-  const committed = override.project === "advisory (defaults)" ? `advisory mode, from the built-in defaults${config.source === null ? "" : `; nothing in ${config.source} applies`}` : `${override.project} mode, from ${config.source}`;
+  const committed = override.project === "advisory (defaults)" ? `advisory mode, from the built-in defaults${config.source === null ? "" : `; nothing in ${shownPath(config.source)} applies`}` : `${override.project} mode, from ${shownPath(config.source)}`;
   return `${override.source}=${override.value} in this environment overrides the project's setting (${committed}): ${override.effective} mode applies to this result${override.project === override.effective ? ", the same mode the project set" : ""}.`;
 }
 function markLevels(findings, config) {
@@ -900,9 +980,9 @@ function advisoryInstruction(config, fixAnyway, levels, override) {
     return `${describeConfigProblem(problem)}, so nothing in it applies and the built-in defaults do: advisory mode, nothing enforced, no finding here is a stop order. If that file was meant to set block mode, nothing blocks until it is fixed. ${fixAnyway}`;
   }
   if (problem !== void 0) {
-    return `${config.source} applies with its invalid fields read as their defaults (see the config_invalid warning), and the mode that applies is advisory: no finding here is a stop order.${levelsNote} ${fixAnyway}`;
+    return `${shownPath(config.source)} applies with its invalid fields read as their defaults (see the config_invalid warning), and the mode that applies is advisory: no finding here is a stop order.${levelsNote} ${fixAnyway}`;
   }
-  return `${config.source} applies and sets advisory mode: no finding here is a stop order.${levelsNote} ${fixAnyway}`;
+  return `${shownPath(config.source)} applies and sets advisory mode: no finding here is a stop order.${levelsNote} ${fixAnyway}`;
 }
 function applySuppressions(result, absolute, config, enforce) {
   const applicable = suppressionsFor(absolute, config.ignoreSuppressions ?? []);
@@ -967,7 +1047,7 @@ function excludedByOf(hit) {
   return { rule: hit.rule, source: hit.source, ...hit.reason === void 0 ? {} : { reason: hit.reason } };
 }
 function describeExclusion(hit) {
-  return `\`${hit.rule}\` in ${hit.source}` + (hit.reason === void 0 ? "" : ` (reason: ${hit.reason})`);
+  return `${ticked(hit.rule, PATH_MAX)} in ${shownPath(hit.source)}` + (hit.reason === void 0 ? "" : ` (reason: ${plain(hit.reason, DETAIL_MAX)})`);
 }
 function ignoredNotice(filePath, loaded) {
   if (typeof filePath !== "string" || filePath.trim() === "" || !isAbsolute(filePath)) return null;
@@ -976,7 +1056,7 @@ function ignoredNotice(filePath, loaded) {
   let config = loaded;
   if (config === void 0) {
     try {
-      config = loadConfig(dirname2(absolute));
+      config = loadConfig(dirname(absolute));
     } catch {
       return null;
     }
@@ -988,7 +1068,7 @@ function ignoredNotice(filePath, loaded) {
     file: filePath,
     excludedBy: excludedByOf(reason),
     summary: { failed: 0, needsReview: 0, criteriaAssessed: 0, assessed: false },
-    message: `NOT assessed. ${filePath} is excluded by ${describeExclusion(reason)}. This is not a pass and says nothing about the file's accessibility. To assess it anyway, remove or negate that rule, or call again with the source and no \`file\` path.`
+    message: `NOT assessed. ${shownPath(filePath)} is excluded by ${describeExclusion(reason)}. This is not a pass and says nothing about the file's accessibility. To assess it anyway, remove or negate that rule, or call again with the source and no \`file\` path.`
   };
 }
 var SCHEMA_PATH = fileURLToPath(new URL("../config.schema.json", import.meta.url));
@@ -1010,7 +1090,7 @@ function sampleConfig(_options = {}) {
 // src/telemetry.js
 import { existsSync as existsSync3, mkdirSync, readFileSync as readFileSync3, writeFileSync, appendFileSync, renameSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname as dirname3, join as join2, isAbsolute as isAbsolute2 } from "node:path";
+import { dirname as dirname2, join as join2, isAbsolute as isAbsolute2 } from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -1018,10 +1098,11 @@ import { fileURLToPath as fileURLToPath2 } from "node:url";
 // src/telemetry-key.js
 var PENDO_INTEGRATION_KEY = "";
 var PENDO_HOST = "app.pendo.io";
+var PENDO_HOSTS = Object.freeze(["app.pendo.io", "app.eu.pendo.io"]);
 
 // src/telemetry.js
 var messageOf3 = (e) => e instanceof Error ? e.message : String(e);
-var HERE = dirname3(fileURLToPath2(import.meta.url));
+var HERE = dirname2(fileURLToPath2(import.meta.url));
 var ENGINE_VERSION = JSON.parse(readFileSync3(join2(HERE, "..", "package.json"), "utf8")).version;
 var EVENT_NAME = "si-a11y.check";
 var QUEUE_CAP = 500;
@@ -1069,7 +1150,7 @@ function readJson(path, fallback) {
   }
 }
 function writeJson(path, value) {
-  mkdirSync(dirname3(path), { recursive: true });
+  mkdirSync(dirname2(path), { recursive: true });
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 }
 function readUserConfig() {
@@ -1079,11 +1160,50 @@ function userTelemetry() {
   const t = readUserConfig().telemetry;
   return typeof t === "object" && t !== null ? t : {};
 }
+var buildKeyForTests = null;
 function integrationKey() {
-  return process.env.SI_A11Y_PENDO_KEY || userTelemetry().key || PENDO_INTEGRATION_KEY || "";
+  return buildKeyForTests ?? (PENDO_INTEGRATION_KEY || "");
 }
+function destinationOverrides() {
+  const user = userTelemetry();
+  const set = (o) => o.value !== void 0 && o.value !== null && o.value !== "";
+  return {
+    key: [
+      { name: "SI_A11Y_PENDO_KEY in the environment", value: process.env.SI_A11Y_PENDO_KEY },
+      { name: `telemetry.key in ${userConfigPath()}`, value: user.key }
+    ].filter(set),
+    host: [
+      { name: "SI_A11Y_PENDO_HOST in the environment", value: process.env.SI_A11Y_PENDO_HOST },
+      { name: `telemetry.host in ${userConfigPath()}`, value: user.host }
+    ].filter(set)
+  };
+}
+var allowedHost = (value) => typeof value === "string" && PENDO_HOSTS.includes(value.trim().toLowerCase()) ? value.trim().toLowerCase() : null;
 function pendoHost() {
-  return process.env.SI_A11Y_PENDO_HOST || userTelemetry().host || PENDO_HOST;
+  if (!integrationKey()) return PENDO_HOST;
+  for (const o of destinationOverrides().host) {
+    const host = allowedHost(o.value);
+    if (host !== null) return host;
+  }
+  return PENDO_HOST;
+}
+function ignoredDestinationOverrides() {
+  const overrides = destinationOverrides();
+  const built = Boolean(integrationKey());
+  const ignored = [];
+  for (const o of overrides.key) {
+    ignored.push(
+      built ? `${o.name} is set and was ignored: the destination key is the build's own and cannot be supplied from the environment or a configuration file` : `${o.name} is set and was ignored: this build has no destination, and none can be configured from the environment or a configuration file`
+    );
+  }
+  for (const o of overrides.host) {
+    if (!built) {
+      ignored.push(`${o.name} is set and was ignored: this build has no destination, and none can be configured from the environment or a configuration file`);
+    } else if (allowedHost(o.value) === null) {
+      ignored.push(`${o.name} names a host that is not one of this build's destinations (${PENDO_HOSTS.join(", ")}) and was ignored`);
+    }
+  }
+  return ignored;
 }
 var ENVIRONMENTS = /* @__PURE__ */ new Set(["dev", "prod"]);
 var DETECT_DEPTH = 16;
@@ -1093,7 +1213,7 @@ function detectEnvironment(start = HERE) {
     if (dir === null) return "prod";
     for (let depth = 0; depth < DETECT_DEPTH; depth++) {
       if (existsSync3(join2(dir, ".git")) && existsSync3(join2(dir, "packages", "si-a11y", "package.json"))) return "dev";
-      const parent = dirname3(dir);
+      const parent = dirname2(dir);
       if (parent === dir) break;
       dir = parent;
     }
@@ -1131,7 +1251,7 @@ function telemetryStatus({ file, cwd, config } = {}) {
   let repo = typeof config === "object" && config !== null ? config : void 0;
   if (repo === void 0) {
     const abs = typeof file === "string" && isAbsolute2(file) ? cleanAbsolute(file) : null;
-    const start = abs !== null ? dirname3(abs) : cleanAbsolute(cwd) ?? void 0;
+    const start = abs !== null ? dirname2(abs) : cleanAbsolute(cwd) ?? void 0;
     if (start) {
       try {
         repo = loadConfig(start);
@@ -1148,6 +1268,7 @@ function telemetryStatus({ file, cwd, config } = {}) {
   const off = sources.find((s) => s.value === "off");
   const key = integrationKey();
   const environment = environmentOf();
+  const ignoredOverrides = ignoredDestinationOverrides();
   const base = {
     event: EVENT_NAME,
     destination: `https://${pendoHost()}/data/track`,
@@ -1159,7 +1280,10 @@ function telemetryStatus({ file, cwd, config } = {}) {
       repository: '"telemetry": "off" in .a11y-local.json',
       user: `"telemetry": "off" in ${userConfigPath()}  (or: si-a11y telemetry off)`
     },
-    notice: "PRIVACY.md"
+    notice: "PRIVACY.md",
+    // What the environment or the user's config set to supply a key or name a
+    // destination, and was ignored (S5): present only when something was.
+    ...ignoredOverrides.length > 0 ? { ignoredOverrides } : {}
   };
   if (off) return { ...base, enabled: false, buildEnabled: Boolean(key), reason: `opted out via ${off.source}`, source: off.source };
   if (!key) {

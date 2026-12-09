@@ -2,6 +2,14 @@
 // Not source. Change packages/si-a11y and run `npm run bundle`; never edit this file.
 import { createRequire as __siA11yCreateRequire } from "node:module";
 const require = __siA11yCreateRequire(import.meta.url);
+import {
+  DETAIL_MAX,
+  PATH_MAX,
+  oneLine,
+  plain,
+  shownPath,
+  ticked
+} from "./engine-IRQHBFB6.js";
 
 // src/cli-report.js
 import { dirname, relative, sep } from "node:path";
@@ -24,7 +32,9 @@ function markFor(f) {
   if (f.status === "engine_error") return "ERROR";
   return null;
 }
-var oneLine = (s) => String(s ?? "").replace(/\s+/g, " ");
+var oneLine2 = (s) => oneLine(s, 4e3);
+var shownSelector = (selector) => plain(selector, PATH_MAX);
+var shownReason = (reason) => plain(reason, DETAIL_MAX);
 function printableFindings(result) {
   const findings = result?.findings ?? [];
   return [
@@ -35,7 +45,8 @@ function printableFindings(result) {
 }
 function renderFileText(entry) {
   if (!entry || isSkipped(entry) || "error" in entry) return "";
-  const { file, summary, scope } = entry;
+  const { summary, scope } = entry;
+  const file = shownPath(entry.file);
   if (summary === void 0 || summary === null) {
     throw new TypeError(`renderFileText: the entry for ${file} has no summary; every result the engine returns carries one`);
   }
@@ -52,19 +63,19 @@ ${file}
       const mark = markFor(f);
       if (mark === "ERROR") {
         out += `  ERROR ${f.criterion ?? "(criterion unknown)"}  rule did not run \u2014 NOT evaluated
-        ${oneLine(f.problem)}
+        ${oneLine2(f.problem)}
 `;
         continue;
       }
-      out += `  ${mark} ${f.criterion} ${f.level}  ${f.selector}${levelMarker(f, mark)}
-        ${oneLine(f.problem)}
-` + (f.fix?.hint ? `        fix: ${f.fix.hint}
+      out += `  ${mark} ${f.criterion} ${f.level}  ${shownSelector(f.selector)}${levelMarker(f, mark)}
+        ${oneLine2(f.problem)}
+` + (f.fix?.hint ? `        fix: ${oneLine2(f.fix.hint)}
 ` : "");
     }
   }
   out += renderIgnoredText(entry.ignored);
   const notes = entry.notes ?? [];
-  if (notes.length > 0) out += `        note: ${notes.join("; ")}
+  if (notes.length > 0) out += `        note: ${notes.map(oneLine2).join("; ")}
 `;
   const doubted = scope !== void 0 && "staticApproximation" in scope ? scope.staticApproximation.criteriaInDoubt : [];
   if (doubted.length > 0) {
@@ -73,7 +84,7 @@ ${file}
   }
   for (const w of entry.warnings ?? []) {
     out += `  WARN  ${w.code}
-        ${oneLine(w.message)}
+        ${oneLine2(w.message)}
 `;
   }
   return out;
@@ -85,28 +96,28 @@ function renderIgnoredText(ignored) {
   let out = "";
   for (const e of ignored?.entries ?? []) {
     if (e.suppressed === 0 && e.enforced !== true) continue;
-    const where = e.kind === "level" ? e.source : `line ${e.line} of ${e.source}`;
+    const where = e.kind === "level" ? shownPath(e.source) : `line ${e.line} of ${shownPath(e.source)}`;
     out += `  ignored ${e.id}  ${e.suppressed} finding(s) suppressed by ${where}` + (e.enforced === true ? " \u2014 an enforced criterion; the gate is narrowed here, nothing blocks on it" : "") + `
-        reason: ${oneLine(e.reason)}
+        reason: ${shownReason(e.reason)}
 `;
   }
   return out;
 }
 function renderSkipText(entry) {
-  return `skip ${entry.file} \u2014 ${entry.message}
+  return `skip ${shownPath(entry.file)} \u2014 ${oneLine2(entry.message)}
 `;
 }
 function renderErrorText(entry) {
   const error = entry?.error;
-  return `  ERROR ${entry.file}  NOT assessed \u2014 ${error?.code ?? "error"}
-        ${oneLine(error?.message)}
+  return `  ERROR ${shownPath(entry.file)}  NOT assessed \u2014 ${error?.code ?? "error"}
+        ${oneLine2(error?.message)}
 `;
 }
 function renderTrailerText(report, displayPath = (entry) => entry.file) {
   let out = "";
   for (const w of report.warnings ?? []) {
     out += `  WARN  ${w.code}
-        ${oneLine(w.message)}
+        ${oneLine2(w.message)}
 `;
   }
   const excluded = [];
@@ -116,9 +127,9 @@ function renderTrailerText(report, displayPath = (entry) => entry.file) {
     out += `
 ${excluded.length} file(s) NOT assessed \u2014 excluded by configuration:
 ` + shown.map(
-      (s2) => `  skip  ${displayPath(s2)}
-        matched \`${s2.excludedBy.rule}\` in ${s2.excludedBy.source}
-` + (s2.excludedBy.reason === void 0 ? "" : `        reason: ${oneLine(s2.excludedBy.reason)}
+      (s2) => `  skip  ${shownPath(displayPath(s2))}
+        matched ${ticked(s2.excludedBy.rule, PATH_MAX)} in ${shownPath(s2.excludedBy.source)}
+` + (s2.excludedBy.reason === void 0 ? "" : `        reason: ${shownReason(s2.excludedBy.reason)}
 `)
     ).join("") + (excluded.length > shown.length ? `  \u2026and ${excluded.length - shown.length} more
 ` : "");
@@ -163,9 +174,10 @@ function unusableOf(summary) {
 function describeSource(summary) {
   const unusable = unusableOf(summary);
   const defaults = `built-in defaults (no ${CONFIG_FILE} found in the checked file's directory or above it)`;
-  return (source) => {
-    if (source === null) return defaults;
-    const problem = unusable.get(source);
+  return (raw) => {
+    if (raw === null) return defaults;
+    const problem = unusable.get(raw);
+    const source = shownPath(raw);
     if (problem === void 0) return source;
     const why = problem.kind === "unparseable" ? problem.line === void 0 ? `${source} is not valid JSON` : `${source} is not valid JSON at line ${problem.line}, column ${problem.column}` : problem.kind === "empty" ? `${source} is empty` : `${source} could not be read`;
     return `built-in defaults (${why}; nothing in it applies)`;
@@ -179,7 +191,7 @@ function renderBlockMessage(blocking, override) {
   const files = [...new Set(blocking.map((b) => b.file))];
   const sources = [...new Set(blocking.map((b) => b.source))];
   const lines = [
-    `${counted(blocking.length, "blocking finding")} in ${files.length === 1 ? files[0] : counted(files.length, "file")}. Block mode stops the task until each one is fixed or excepted.`,
+    `${counted(blocking.length, "blocking finding")} in ${files.length === 1 ? shownPath(files[0]) : counted(files.length, "file")}. Block mode stops the task until each one is fixed or excepted.`,
     ""
   ];
   const shown = blocking.slice(0, BLOCK_MESSAGE_MAX_FINDINGS);
@@ -189,8 +201,8 @@ function renderBlockMessage(blocking, override) {
     const levels = [f.level ? `WCAG level ${f.level}` : "", `enforcement level ${f.enforcementLevel ?? "block"}`].filter((part) => part !== "").join(", ");
     lines.push(
       `${i + 1}. ${name} \u2014 ${levels}`,
-      `   where: ${b.file}${f.selector ? `, ${f.selector}` : ""}`,
-      `   fix: ${f.fix?.hint ? oneLine(f.fix.hint) : "no hint from the engine for this finding; its problem text says what failed"}`,
+      `   where: ${shownPath(b.file)}${f.selector ? `, ${shownSelector(f.selector)}` : ""}`,
+      `   fix: ${f.fix?.hint ? oneLine2(f.fix.hint) : "no hint from the engine for this finding; its problem text says what failed"}`,
       `   except it with these two lines in ${IGNORE_FILE} (replace the placeholder):`,
       `     # reason: ${REASON_PLACEHOLDER}`,
       `     ${b.id}`,
@@ -201,11 +213,11 @@ function renderBlockMessage(blocking, override) {
   if (rest.length > 0) {
     const restFiles = [...new Set(rest.map((b) => b.file))];
     lines.push(
-      `and ${rest.length} more ${counted(rest.length, "blocking finding").replace(/^\d+ /, "")} in ${restFiles.length === 1 ? restFiles[0] : `${counted(restFiles.length, "file")}: ${restFiles.join(", ")}`}`,
+      `and ${rest.length} more ${counted(rest.length, "blocking finding").replace(/^\d+ /, "")} in ${restFiles.length === 1 ? shownPath(restFiles[0]) : `${counted(restFiles.length, "file")}: ${restFiles.map(shownPath).join(", ")}`}`,
       ""
     );
   }
-  const pathEntry = files.length === 1 && sources.length === 1 && sources[0] !== null ? relative(dirname(sources[0]), files[0]).split(sep).join("/") : `the file's path, relative to the ${IGNORE_FILE}`;
+  const pathEntry = files.length === 1 && sources.length === 1 && sources[0] !== null ? shownPath(relative(dirname(sources[0]), files[0]).split(sep).join("/")) : `the file's path, relative to the ${IGNORE_FILE}`;
   lines.push(
     "Two ways out: fix the finding, or except it with a reason the team can read in the repository.",
     `A criterion or rule entry excepts that id in every file under the ${IGNORE_FILE}'s folder. A path entry (${pathEntry}) excepts the whole file instead.`,
@@ -216,7 +228,7 @@ function renderBlockMessage(blocking, override) {
 }
 function blockModeOrigin(blocking, sources, override) {
   const files = sources.filter((s) => s !== null);
-  const named = files.length === 0 ? null : files.join(", ");
+  const named = files.length === 0 ? null : files.map(shownPath).join(", ");
   const its = files.length > 1 ? "their" : "its";
   let sets;
   if (override !== void 0) {

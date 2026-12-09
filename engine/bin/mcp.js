@@ -6,7 +6,7 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-6KKJXF74.js";
+} from "../src/engine-SCUNXVPR.js";
 import {
   assess,
   assessComponent,
@@ -15,7 +15,7 @@ import {
   patternFor,
   patternKeys,
   supportedFrameworks
-} from "../src/engine-3LR6IYXE.js";
+} from "../src/engine-7PHSIPUL.js";
 import {
   annotateEnforcement,
   firstRunNotice,
@@ -24,28 +24,38 @@ import {
   recordCheck,
   statusLine,
   telemetryStatus
-} from "../src/engine-ARXFRXFH.js";
-import "../src/engine-P7XRTVGJ.js";
+} from "../src/engine-W37CE454.js";
+import "../src/engine-CDP75HAD.js";
 import {
+  MARKUP_EXTENSIONS,
   STYLESHEET_EXTENSIONS,
   relatedMarkup
-} from "../src/engine-4FHEGIQM.js";
+} from "../src/engine-5CNHAIG2.js";
 import "../src/engine-BLBDJOHM.js";
-import "../src/engine-OHF2GPHJ.js";
 import {
   projectRootFor
-} from "../src/engine-C4RFJYSI.js";
+} from "../src/engine-24LBYBHY.js";
+import "../src/engine-OHF2GPHJ.js";
 import "../src/engine-AJX6UXP2.js";
 import "../src/engine-2IUTDS7D.js";
 import {
-  cleanAbsolute
-} from "../src/engine-O5JLHGAJ.js";
+  cleanAbsolute,
+  typedFile
+} from "../src/engine-7HM4EPMZ.js";
 import {
   checkBaseline,
   manifest
-} from "../src/engine-XR6IUD2T.js";
-import "../src/engine-PQGSZUZ2.js";
-import "../src/engine-A3J6WP2W.js";
+} from "../src/engine-A3ZTXC3Q.js";
+import "../src/engine-XVMLHEW2.js";
+import "../src/engine-4APW4FE3.js";
+import {
+  CLAUSE_MAX,
+  oneLine,
+  quoted,
+  shown,
+  shownList,
+  shownPath
+} from "../src/engine-IRQHBFB6.js";
 import {
   __commonJS,
   __export,
@@ -36674,6 +36684,7 @@ import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 var INPUT_DIFFERS = "input_differs_from_file";
 var FILE_NOT_READ = "input_file_not_read";
+var FILE_NOT_COMPARED = "input_file_not_compared";
 function normalisedLines(text) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n").map((l) => l.replace(/[ \t\f\v\u00A0]+$/, ""));
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
@@ -36686,25 +36697,40 @@ function firstDifferingLine(submitted, file2) {
   for (let i = 0; i < n; i++) if (a[i] !== b[i]) return i + 1;
   return a.length === b.length ? 0 : n + 1;
 }
+function notRead(filePath, error62) {
+  return {
+    code: FILE_NOT_READ,
+    file: filePath,
+    error: error62,
+    message: `\`file\` (${shownPath(filePath)}) exists but could not be read (${oneLine(error62, CLAUSE_MAX)}), so the engine could not confirm that the text it assessed is the saved file. This result describes the text that was submitted; whether it stands for the file on disk is unknown.`
+  };
+}
 function compareWithFile(submitted, filePath) {
   if (typeof filePath !== "string" || filePath.trim() === "" || !isAbsolute(filePath)) return void 0;
   const absolute = cleanAbsolute(filePath);
   if (absolute === null) return void 0;
+  const typed = typedFile(absolute, MARKUP_EXTENSIONS);
+  if ("refused" in typed) {
+    if (typed.refused === "unresolved") {
+      if (typed.code === "ENOENT" || typed.code === "ENOTDIR") return void 0;
+      return notRead(filePath, typed.code);
+    }
+    return {
+      code: FILE_NOT_COMPARED,
+      file: filePath,
+      message: `\`file\` (${shownPath(filePath)}) is not markup or a component by its ${typed.refused === "extension" ? "name" : "real location"} (${[...MARKUP_EXTENSIONS].join(", ")}), so the engine did not open it and did NOT compare it with the text it assessed. \`file\` located the repository's rules and nothing else. This result describes the text that was submitted; whether that text is what is saved in the file is unknown.`
+    };
+  }
   let bytes;
   try {
-    bytes = readFileSync(absolute);
+    bytes = readFileSync(typed.real);
   } catch (err) {
     const code = (
       /** @type {{ code?: string }} */
       err?.code
     );
     if (code === "ENOENT" || code === "ENOTDIR") return void 0;
-    return {
-      code: FILE_NOT_READ,
-      file: filePath,
-      error: code ?? String(err),
-      message: `\`file\` (${filePath}) exists but could not be read (${code ?? String(err)}), so the engine could not confirm that the text it assessed is the saved file. This result describes the text that was submitted; whether it stands for the file on disk is unknown.`
-    };
+    return notRead(filePath, code ?? String(err));
   }
   const content = bytes.toString("utf8");
   if (content === submitted) return void 0;
@@ -36716,7 +36742,7 @@ function compareWithFile(submitted, filePath) {
     submittedBytes: Buffer.byteLength(submitted, "utf8"),
     fileBytes: bytes.length,
     firstDifferingLine: line,
-    message: `The text submitted for assessment is not the file on disk: ${filePath} differs from it, first at line ${line} of the file (submitted ${Buffer.byteLength(submitted, "utf8")} bytes, file ${bytes.length} bytes). The saved file was NOT assessed; this result describes the submitted text only. Read the file from disk and check again before reporting anything about it.`
+    message: `The text submitted for assessment is not the file on disk: ${shownPath(filePath)} differs from it, first at line ${line} of the file (submitted ${Buffer.byteLength(submitted, "utf8")} bytes, file ${bytes.length} bytes). The saved file was NOT assessed; this result describes the submitted text only. Read the file from disk and check again before reporting anything about it.`
   };
   return differs;
 }
@@ -36729,7 +36755,7 @@ function annotateStaleInput(result, submitted, filePath) {
   if (warning.code !== INPUT_DIFFERS) return { ...result, warnings };
   const enforcement = result.enforcement;
   if (enforcement === void 0 || "applied" in enforcement) return { ...result, warnings };
-  const opening = `The text checked here is NOT the file on disk: ${warning.file} differs from it, first at line ${warning.firstDifferingLine} of the file. The saved file was NOT assessed, and this result does not stand for it: read the file from disk and check again before reporting anything about it, including that nothing blocks. What follows describes the submitted text only. `;
+  const opening = `The text checked here is NOT the file on disk: ${shownPath(warning.file)} differs from it, first at line ${warning.firstDifferingLine} of the file. The saved file was NOT assessed, and this result does not stand for it: read the file from disk and check again before reporting anything about it, including that nothing blocks. What follows describes the submitted text only. `;
   const instruction = opening + enforcement.instruction.replace(NO_BLOCKING, "the gate was not evaluated for the saved file");
   return { ...result, warnings, enforcement: { ...enforcement, instruction } };
 }
@@ -36845,11 +36871,24 @@ function readChecked(file2) {
   if (absolute === null || !isAbsolute2(String(file2))) {
     return { error: { code: "no_input", message: "Pass `file` as an ABSOLUTE path to have the file read from disk, or pass its text (`source` for check_component, `html` for check_code)." } };
   }
+  const typed = typedFile(absolute, MARKUP_EXTENSIONS);
+  if ("refused" in typed && typed.refused !== "unresolved") {
+    const assessed = [...MARKUP_EXTENSIONS].join(", ");
+    const why = typed.refused === "extension" ? `its extension (${typed.extension === "" ? "none" : shown(typed.extension)}) is not one this engine assesses` : `it is a link to a file whose extension (${typed.extension === "" ? "none" : shown(typed.extension)}) is not one this engine assesses`;
+    return {
+      error: {
+        code: "file_type_not_read",
+        message: `${shownPath(absolute)} was NOT read, and NOTHING WAS ASSESSED: ${why}. This is not a pass. A file is read from disk only when it is markup or a component (${assessed}), by its own name and by its real location. To check markup that lives in another kind of file, pass the markup itself (\`html\` for check_code, \`source\` for check_component).`
+      },
+      notAssessed: true
+    };
+  }
+  const target = "real" in typed ? typed.real : absolute;
   try {
-    if (!statSync(absolute).isFile()) return { error: { code: "file_not_readable", message: `${absolute} is not a regular file.` } };
-    return { text: readFileSync2(absolute, "utf8"), absolute };
+    if (!statSync(target).isFile()) return { error: { code: "file_not_readable", message: `${shownPath(absolute)} is not a regular file.` } };
+    return { text: readFileSync2(target, "utf8"), absolute };
   } catch (e) {
-    return { error: { code: "file_not_readable", message: `${absolute} could not be read: ${e instanceof Error ? e.message : String(e)}` } };
+    return { error: { code: "file_not_readable", message: `${shownPath(absolute)} could not be read: ${oneLine(e instanceof Error ? e.message : String(e), CLAUSE_MAX)}` } };
   }
 }
 var RESULT_LIMIT = process.env.SI_A11Y_HOST === "kiro" ? 26e3 : void 0;
@@ -36869,11 +36908,11 @@ function stylesheetNotice(file2) {
   const absolute = cleanAbsolute(file2);
   if (absolute === null || !STYLESHEET_EXTENSIONS.has(extname(absolute).toLowerCase())) return null;
   const related = relatedMarkup(absolute, { rootDir: projectRootFor(dirname(absolute)) });
-  const next = related.files.length > 0 ? `Check the markup that uses it instead, one call per file with only \`file\`: ${related.files.join(", ")}.` : "No markup file that uses it was found near it, so there is nothing to check for this stylesheet alone.";
+  const next = related.files.length > 0 ? `Check the markup that uses it instead, one call per file with only \`file\`: ${shownList(related.files, { show: shownPath })}.` : "No markup file that uses it was found near it, so there is nothing to check for this stylesheet alone.";
   return {
     error: {
       code: "stylesheet_is_not_markup",
-      message: `${absolute} is a stylesheet, not markup: NOTHING WAS ASSESSED, and this is not a pass. A stylesheet changes the verdicts of the markup that links or imports it. ${next}`
+      message: `${shownPath(absolute)} is a stylesheet, not markup: NOTHING WAS ASSESSED, and this is not a pass. A stylesheet changes the verdicts of the markup that links or imports it. ${next}`
     },
     notAssessed: true,
     checkInstead: related.files,
@@ -36884,7 +36923,7 @@ server.registerTool(
   "check_code",
   {
     title: "Check generated HTML/CSS for accessibility",
-    description: "Assess a fragment of HTML you just generated against WCAG 2.2 Level A and AA. Runs entirely on this machine \u2014 no browser, no account, no network call. Pass the component's CSS too, or contrast and text-spacing criteria cannot be evaluated. When `file` names a framework file read from disk, or an Angular template, it is assessed as check_component assesses it and the result carries the warning `assessed_as_component`. A stylesheet passed as `file` with no `html` is refused with `stylesheet_is_not_markup` (nothing assessed, not a pass) and `checkInstead` lists the markup that uses it. Findings with status 'failed' are safe to act on; 'needs_review' means the engine could not decide and a human should look. The response also declares which criteria were NOT assessed \u2014 read it before telling anyone the code is accessible. If 'pendingJudgment' is non-empty, answer those questions yourself and call again with `answers`, keyed by each item's `id`. Answers unlock further questions, so this may take 3-4 rounds before a media element resolves \u2014 that is expected. Items with `answerable: false` are node-typed and cannot be answered yet; the affected criteria stay 'needs_review'. When `file` is given and the repository's .a11y-local.json sets block mode, each failed finding on an enforced criterion carries `blocking: true` and the result's `enforcement` block counts them (`blockingFindings`, the same number as summary.blocking) with an instruction that is a stop order; a failure on a criterion not enforced, a 'needs_review' finding and a passed finding never carry the flag, and in advisory mode nothing does and summary.blocking is 0. The file's `levels` may set a criterion or rule id to \"block\", \"warn\" (the default: reported, never blocking) or \"off\"; a failed finding whose level the file decided carries `enforcementLevel`, an \"off\" id's findings leave `findings` and are listed in `ignored` as an entry of kind `level`, and `enforcement.levels` says what applied. The environment variable `SI_A11Y_MODE`, set to `advisory` or `block` on the developer's machine, is the one permitted local override of the committed mode: its mode then applies, `enforcement.overridden` names the project's mode, the effective mode, the variable and its value, and the instruction says so; any other value is reported as a `config_invalid` warning and ignored, and no user-level file changes the mode. `enforcement.blockMessage` is the developer-facing text for a blocking result: each blocking finding with its fix hint and a copy-ready `.a11yignore` pair, the two ways out (fix it, or except it with a reason) and the file that set block mode; the save hooks print the same string; \"\" when nothing blocks. A `.a11yignore` above the file may exclude it (the answer is then a notice with `excludedBy` naming the rule, its source and its `reason`, not a pass) or suppress a criterion's findings: those leave `findings` and `summary.failed`, never block, and the result's `ignored` block lists each entry with its reason, source, line and the count it suppressed, the suppressed findings, and every ignore line that was refused. When `file` names a saved file, pass its text AS IT IS ON DISK AT THIS MOMENT (read it first; what you remember writing may not have persisted). When `html` differs from the saved file, the result says so (a warning `input_differs_from_file` naming the file and the first differing line, and an instruction that the saved file was NOT assessed) and does not stand for the file: read the file and check again.",
+    description: "Assess a fragment of HTML you just generated against WCAG 2.2 Level A and AA. Runs entirely on this machine \u2014 no browser, no account, no network call. Pass the component's CSS too, or contrast and text-spacing criteria cannot be evaluated. When `file` names a framework file read from disk, or an Angular template, it is assessed as check_component assesses it and the result carries the warning `assessed_as_component`. A stylesheet passed as `file` with no `html` is refused with `stylesheet_is_not_markup` (nothing assessed, not a pass) and `checkInstead` lists the markup that uses it. A file is read from disk only when it is markup or a component by its name and by its real location; any other `file` with no `html` is the error `file_type_not_read` (nothing read, nothing assessed, not a pass), and with `html` it is not opened and the result carries the warning `input_file_not_compared`. Findings with status 'failed' are safe to act on; 'needs_review' means the engine could not decide and a human should look. The response also declares which criteria were NOT assessed \u2014 read it before telling anyone the code is accessible. If 'pendingJudgment' is non-empty, answer those questions yourself and call again with `answers`, keyed by each item's `id`. Answers unlock further questions, so this may take 3-4 rounds before a media element resolves \u2014 that is expected. Items with `answerable: false` are node-typed and cannot be answered yet; the affected criteria stay 'needs_review'. When `file` is given and the repository's .a11y-local.json sets block mode, each failed finding on an enforced criterion carries `blocking: true` and the result's `enforcement` block counts them (`blockingFindings`, the same number as summary.blocking) with an instruction that is a stop order; a failure on a criterion not enforced, a 'needs_review' finding and a passed finding never carry the flag, and in advisory mode nothing does and summary.blocking is 0. The file's `levels` may set a criterion or rule id to \"block\", \"warn\" (the default: reported, never blocking) or \"off\"; a failed finding whose level the file decided carries `enforcementLevel`, an \"off\" id's findings leave `findings` and are listed in `ignored` as an entry of kind `level`, and `enforcement.levels` says what applied. The environment variable `SI_A11Y_MODE`, set to `advisory` or `block` on the developer's machine, is the one permitted local override of the committed mode: its mode then applies, `enforcement.overridden` names the project's mode, the effective mode, the variable and its value, and the instruction says so; any other value is reported as a `config_invalid` warning and ignored, and no user-level file changes the mode. `enforcement.blockMessage` is the developer-facing text for a blocking result: each blocking finding with its fix hint and a copy-ready `.a11yignore` pair, the two ways out (fix it, or except it with a reason) and the file that set block mode; the save hooks print the same string; \"\" when nothing blocks. A `.a11yignore` above the file may exclude it (the answer is then a notice with `excludedBy` naming the rule, its source and its `reason`, not a pass) or suppress a criterion's findings: those leave `findings` and `summary.failed`, never block, and the result's `ignored` block lists each entry with its reason, source, line and the count it suppressed, the suppressed findings, and every ignore line that was refused. When `file` names a saved file, pass its text AS IT IS ON DISK AT THIS MOMENT (read it first; what you remember writing may not have persisted). When `html` differs from the saved file, the result says so (a warning `input_differs_from_file` naming the file and the first differing line, and an instruction that the saved file was NOT assessed) and does not stand for the file: read the file and check again.",
     inputSchema: {
       html: external_exports.string().optional().describe("The HTML to assess. A fragment is fine; it will be wrapped. Omit it to have `file` read from disk, with the stylesheets the page links."),
       css: external_exports.string().optional().describe("CSS that applies to the markup. Required for 1.4.1, 1.4.3 and 1.4.12."),
@@ -36925,7 +36964,7 @@ server.registerTool(
         ...assessed,
         warnings: [
           ...assessed.warnings,
-          { code: "assessed_as_component", message: `${file2} is a framework file (${framework.label}), so it was assessed as check_component assesses it: transformed statically, with the stylesheets its component names. Values that only exist at run time are 'needs_review', never a pass.` }
+          { code: "assessed_as_component", message: `${shownPath(file2)} is a framework file (${framework.label}), so it was assessed as check_component assesses it: transformed statically, with the stylesheets its component names. Values that only exist at run time are 'needs_review', never a pass.` }
         ]
       };
       const result2 = annotateStaleInput(annotateEnforcement(routed, file2, config2), markup, file2);
@@ -36968,7 +37007,7 @@ server.registerTool(
       found ?? {
         error: {
           code: "unknown_pattern",
-          message: `No pattern named "${pattern}".`,
+          message: `No pattern named ${quoted(pattern)}.`,
           available: patternKeys
         }
       }
@@ -37001,7 +37040,7 @@ server.registerTool(
   "check_component",
   {
     title: "Check a framework component for accessibility",
-    description: `Assess a React (JSX/TSX), Vue, Angular or Svelte component against WCAG 2.2 Level A and AA. Runs on this machine \u2014 no browser, no account, no network call, and your component is never executed. Pass the real file path, and either nothing else (the file is read from disk) or the source EXACTLY as it is: the extension selects the framework, and relative stylesheet imports are resolved against it. IMPORTANT: this is a STATIC APPROXIMATION. Literal values such as alt="Cat" are checked for real; dynamic ones such as alt={caption} cannot be resolved without running your code, so they come back as 'needs_review' and are counted in summary.unresolved. A clean result says nothing about them \u2014 read scope.staticApproximation before reporting anything. For plain .html files use check_code instead. When the repository's .a11y-local.json (resolved from \`file\`) sets block mode, each failed finding on an enforced criterion carries \`blocking: true\` and the result's \`enforcement\` block counts them (\`blockingFindings\`, the same number as summary.blocking) with an instruction that is a stop order; a failure on a criterion not enforced and a 'needs_review' finding, an unresolved value included, never carry the flag, and in advisory mode nothing does and summary.blocking is 0. The file's \`levels\` may set a criterion or rule id to "block", "warn" (the default: reported, never blocking) or "off"; a failed finding whose level the file decided carries \`enforcementLevel\`, an "off" id's findings leave \`findings\` and are listed in \`ignored\` as an entry of kind \`level\`, and \`enforcement.levels\` says what applied. The environment variable \`SI_A11Y_MODE\`, set to \`advisory\` or \`block\` on the developer's machine, is the one permitted local override of the committed mode: its mode then applies, \`enforcement.overridden\` names the project's mode, the effective mode, the variable and its value, and the instruction says so; any other value is reported as a \`config_invalid\` warning and ignored, and no user-level file changes the mode. \`enforcement.blockMessage\` is the developer-facing text for a blocking result: each blocking finding with its fix hint and a copy-ready \`.a11yignore\` pair, the two ways out (fix it, or except it with a reason) and the file that set block mode; the save hooks print the same string; "" when nothing blocks. A \`.a11yignore\` above the file may exclude it (a notice with \`excludedBy\` naming the rule, its source and its \`reason\`, not a pass) or suppress a criterion's findings: those leave \`findings\` and \`summary.failed\`, never block, and the result's \`ignored\` block lists each entry with its reason, source, line and the count it suppressed, the suppressed findings, and every ignore line that was refused. Pass the file's text AS IT IS ON DISK AT THIS MOMENT (read it first; what you remember writing may not have persisted). When \`source\` differs from the saved file, the result says so (a warning \`input_differs_from_file\` naming the file and the first differing line, and an instruction that the saved file was NOT assessed) and does not stand for the file: read the file and check again. Frameworks: ${supportedFrameworks.map((f) => f.label).join(", ")}.`,
+    description: `Assess a React (JSX/TSX), Vue, Angular or Svelte component against WCAG 2.2 Level A and AA. Runs on this machine \u2014 no browser, no account, no network call, and your component is never executed. Pass the real file path, and either nothing else (the file is read from disk) or the source EXACTLY as it is: the extension selects the framework, and relative stylesheet imports are resolved against it. IMPORTANT: this is a STATIC APPROXIMATION. Literal values such as alt="Cat" are checked for real; dynamic ones such as alt={caption} cannot be resolved without running your code, so they come back as 'needs_review' and are counted in summary.unresolved. A clean result says nothing about them \u2014 read scope.staticApproximation before reporting anything. For plain .html files use check_code instead. When the repository's .a11y-local.json (resolved from \`file\`) sets block mode, each failed finding on an enforced criterion carries \`blocking: true\` and the result's \`enforcement\` block counts them (\`blockingFindings\`, the same number as summary.blocking) with an instruction that is a stop order; a failure on a criterion not enforced and a 'needs_review' finding, an unresolved value included, never carry the flag, and in advisory mode nothing does and summary.blocking is 0. The file's \`levels\` may set a criterion or rule id to "block", "warn" (the default: reported, never blocking) or "off"; a failed finding whose level the file decided carries \`enforcementLevel\`, an "off" id's findings leave \`findings\` and are listed in \`ignored\` as an entry of kind \`level\`, and \`enforcement.levels\` says what applied. The environment variable \`SI_A11Y_MODE\`, set to \`advisory\` or \`block\` on the developer's machine, is the one permitted local override of the committed mode: its mode then applies, \`enforcement.overridden\` names the project's mode, the effective mode, the variable and its value, and the instruction says so; any other value is reported as a \`config_invalid\` warning and ignored, and no user-level file changes the mode. \`enforcement.blockMessage\` is the developer-facing text for a blocking result: each blocking finding with its fix hint and a copy-ready \`.a11yignore\` pair, the two ways out (fix it, or except it with a reason) and the file that set block mode; the save hooks print the same string; "" when nothing blocks. A \`.a11yignore\` above the file may exclude it (a notice with \`excludedBy\` naming the rule, its source and its \`reason\`, not a pass) or suppress a criterion's findings: those leave \`findings\` and \`summary.failed\`, never block, and the result's \`ignored\` block lists each entry with its reason, source, line and the count it suppressed, the suppressed findings, and every ignore line that was refused. Pass the file's text AS IT IS ON DISK AT THIS MOMENT (read it first; what you remember writing may not have persisted). When \`source\` differs from the saved file, the result says so (a warning \`input_differs_from_file\` naming the file and the first differing line, and an instruction that the saved file was NOT assessed) and does not stand for the file: read the file and check again. A file is read from disk only when it is markup or a component by its name and by its real location; any other \`file\` with no \`source\` is the error \`file_type_not_read\` (nothing read, nothing assessed, not a pass), and with \`source\` it is not opened and the result carries the warning \`input_file_not_compared\`. Frameworks: ${supportedFrameworks.map((f) => f.label).join(", ")}.`,
     inputSchema: {
       source: external_exports.string().optional().describe("The component source text, verbatim. Do not abridge or reconstruct it. Omit it to have `file` read from disk: the simplest call for a file you have just saved."),
       file: external_exports.string().describe("The component file's ABSOLUTE path, for example \"/repo/src/components/Card.tsx\". Selects the framework and locates .a11y-local.json / .a11yignore; a relative path resolves against the server, not your workspace. The result's `enforcement` block says which mode applied, advisory or block, and names the .a11y-local.json it came from (`source`; null when none was found and the built-in advisory defaults applied)."),

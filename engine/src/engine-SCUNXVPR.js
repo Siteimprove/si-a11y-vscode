@@ -5,15 +5,22 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   DEFAULT_MAX_BYTES,
   projectRootFor
-} from "./engine-C4RFJYSI.js";
+} from "./engine-24LBYBHY.js";
 import {
   parse
 } from "./engine-AJX6UXP2.js";
 import {
+  MAX_PATH_LENGTH,
   cleanAbsolute,
   insideRoot,
   realOrSelf
-} from "./engine-O5JLHGAJ.js";
+} from "./engine-7HM4EPMZ.js";
+import {
+  CLAUSE_MAX,
+  oneLine,
+  shown,
+  shownPath
+} from "./engine-IRQHBFB6.js";
 
 // src/stylesheet-links.js
 import { readFileSync, statSync } from "node:fs";
@@ -25,16 +32,17 @@ var errorCode = (e) => {
 };
 function linkedStylesheets(html) {
   const out = [];
-  const walk = (node) => {
+  const stack = [parse(typeof html === "string" ? html : "")];
+  for (let node = stack.pop(); node !== void 0; node = stack.pop()) {
     if (node.nodeName === "link") {
       const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value]));
       const rel = (attrs.rel ?? "").toLowerCase();
       if (rel.split(/\s+/).includes("stylesheet") && attrs.href) out.push(attrs.href);
-      return;
+      continue;
     }
-    for (const child of "childNodes" in node ? node.childNodes : []) walk(child);
-  };
-  walk(parse(typeof html === "string" ? html : ""));
+    const children = "childNodes" in node ? node.childNodes : [];
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  }
   return out;
 }
 function isRemote(href) {
@@ -83,8 +91,12 @@ function readLinkedStylesheets(hrefs, { file, projectRoot, maxBytes } = {}) {
       unread.push({ href, reason: "href names no file" });
       continue;
     }
+    if (decoded.length > MAX_PATH_LENGTH) {
+      unread.push({ href, reason: `the href is ${decoded.length} characters long, longer than any file path (${MAX_PATH_LENGTH}) \u2014 not read` });
+      continue;
+    }
     if (!CSS_EXT.has(extname(decoded).toLowerCase())) {
-      unread.push({ href, reason: `not a .css file (${extname(decoded) || "no extension"}) \u2014 only CSS is read` });
+      unread.push({ href, reason: `not a .css file (${extname(decoded) ? shown(extname(decoded)) : "no extension"}) \u2014 only CSS is read` });
       continue;
     }
     const webPath = decoded.replace(/\\/g, "/");
@@ -94,7 +106,7 @@ function readLinkedStylesheets(hrefs, { file, projectRoot, maxBytes } = {}) {
       const where = realOrSelf(candidate);
       unread.push({
         href,
-        reason: where === candidate ? `resolves outside the project root (${root}) \u2014 not read` : `is a link to ${where}, outside the project root \u2014 not read`
+        reason: where === candidate ? `resolves outside the project root (${shownPath(root)}) \u2014 not read` : `is a link to ${shownPath(where)}, outside the project root \u2014 not read`
       });
       continue;
     }
@@ -102,7 +114,7 @@ function readLinkedStylesheets(hrefs, { file, projectRoot, maxBytes } = {}) {
     try {
       const stat = statSync(real);
       if (!stat.isFile()) {
-        unread.push({ href, reason: `${candidate} is not a file` });
+        unread.push({ href, reason: `${shownPath(candidate)} is not a file` });
         continue;
       }
       size = stat.size;
@@ -110,7 +122,9 @@ function readLinkedStylesheets(hrefs, { file, projectRoot, maxBytes } = {}) {
       const code = errorCode(e);
       unread.push({
         href,
-        reason: code === "ENOENT" || code === "ENOTDIR" ? `not found at ${candidate}` : `could not stat ${candidate}`
+        // The candidate is built from the href, so it is the page's text: shown,
+        // never repeated as written (src/sanitise.js, S1).
+        reason: code === "ENOENT" || code === "ENOTDIR" ? `not found at ${shownPath(candidate)}` : `could not stat ${shownPath(candidate)}`
       });
       continue;
     }
@@ -126,7 +140,7 @@ function readLinkedStylesheets(hrefs, { file, projectRoot, maxBytes } = {}) {
     try {
       text = readFileSync(real, "utf8");
     } catch (e) {
-      unread.push({ href, reason: `could not read ${candidate}: ${errorCode(e)}` });
+      unread.push({ href, reason: `could not read ${shownPath(candidate)}: ${oneLine(errorCode(e), CLAUSE_MAX)}` });
       continue;
     }
     seen.add(real);

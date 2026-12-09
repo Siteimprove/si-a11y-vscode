@@ -23712,8 +23712,10 @@ function resolveElement(node) {
 }
 function openingTag(el) {
   const attrs = [...el.attributes].map((a2) => a2.value === "" ? ` ${a2.name}` : ` ${a2.name}="${a2.value}"`).join("");
-  return `<${el.name}${attrs}>`;
+  const tag = `<${el.name}${attrs}>`;
+  return tag.length > OPENING_TAG_MAX ? `${tag.slice(0, OPENING_TAG_MAX)}\u2026` : tag;
 }
+var OPENING_TAG_MAX = 2e3;
 
 // node_modules/@siteimprove/alfa-wcag/dist/criterion/data.js
 var Criteria = {

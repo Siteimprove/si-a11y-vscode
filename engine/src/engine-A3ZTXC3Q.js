@@ -99,7 +99,11 @@ import {
   hasAttr,
   openingTag,
   textOf
-} from "./engine-A3J6WP2W.js";
+} from "./engine-4APW4FE3.js";
+import {
+  literal,
+  plain
+} from "./engine-IRQHBFB6.js";
 import {
   CONTROLS_INTERACTIVE,
   HREF_INTERACTIVE,
@@ -1063,7 +1067,7 @@ var Rule2 = class _Rule {
     return Array2.some(this._requirements, predicate);
   }
   hasTag(tagOrPredicate) {
-    const predicate = Tag.isTag(tagOrPredicate) ? (tag) => tagOrPredicate.equals(tag) : tagOrPredicate;
+    const predicate = Tag.isTag(tagOrPredicate) ? (tag2) => tagOrPredicate.equals(tag2) : tagOrPredicate;
     return Array2.some(this._tags, predicate);
   }
   // Despite returning a promise, this method is **not** async as it would wrap
@@ -1142,7 +1146,7 @@ var Atomic = class _Atomic extends Rule2 {
       type: "atomic",
       uri: this._uri,
       requirements: this._requirements.map((requirement) => requirement.toJSON()),
-      tags: this._tags.map((tag) => tag.toJSON())
+      tags: this._tags.map((tag2) => tag2.toJSON())
     };
   }
 };
@@ -1194,7 +1198,7 @@ var Composite = class _Composite extends Rule2 {
       type: "composite",
       uri: this._uri,
       requirements: this._requirements.map((requirement) => requirement.toJSON()),
-      tags: this._tags.map((tag) => tag.toJSON()),
+      tags: this._tags.map((tag2) => tag2.toJSON()),
       composes: this._composes.map((rule) => rule.toJSON(options))
     };
   }
@@ -36185,6 +36189,9 @@ var FlattenedRules = Sequence.from(Rules.values());
 var dist_default = FlattenedRules;
 
 // src/extra-rules.js
+var said = (value, max3) => literal(String(value ?? ""), max3);
+var LABEL_MAX = 300;
+var tag = (el) => plain(el.name, 64);
 var elements = (document) => [...document.descendants()].filter(Element.isElement);
 function pauseStopHide(document) {
   const out = [];
@@ -36195,8 +36202,8 @@ function pauseStopHide(document) {
         criterion: "2.2.2",
         rule: "si-pause-01",
         target: el,
-        problem: `The \`<${el.name}>\` element animates automatically and cannot be paused, stopped or hidden.`,
-        fix: `Remove \`<${el.name}>\`. If the motion is needed, use CSS animation with a pause control and honour \`prefers-reduced-motion\`.`
+        problem: `The \`<${tag(el)}>\` element animates automatically and cannot be paused, stopped or hidden.`,
+        fix: `Remove \`<${tag(el)}>\`. If the motion is needed, use CSS animation with a pause control and honour \`prefers-reduced-motion\`.`
       });
       continue;
     }
@@ -36257,7 +36264,7 @@ function labelsOrInstructions(document) {
           criterion: "3.3.2",
           rule: "si-label-01",
           target: field,
-          problem: `This field has ${explicit.length} \`<label>\` elements pointing at it ("${explicit.map(textOf).filter(Boolean).join('", "')}"). Only one may be announced, and which one is undefined.`,
+          problem: `This field has ${explicit.length} \`<label>\` elements pointing at it (${explicit.map(textOf).filter(Boolean).map((t) => said(t, LABEL_MAX)).join(", ")}). Only one may be announced, and which one is undefined.`,
           fix: "Keep one `<label>`. Move any extra guidance into `aria-describedby`."
         });
         continue;
@@ -36272,7 +36279,7 @@ function labelsOrInstructions(document) {
         criterion: "3.3.2",
         rule: "si-label-02",
         target: field,
-        problem: `This field is labelled only by its placeholder ("${attr(field, "placeholder")}"). A placeholder disappears when the user types, so the instruction is lost.`,
+        problem: `This field is labelled only by its placeholder (${said(attr(field, "placeholder"))}). A placeholder disappears when the user types, so the instruction is lost.`,
         fix: `Add a visible \`<label for="\u2026">\`. Keep the placeholder only as an example, or remove it.`
       });
     }
@@ -36419,8 +36426,8 @@ function targetSize(document) {
     if (width.kind === "absent" || height.kind === "absent") continue;
     if (width.kind === "unresolvable" || height.kind === "unresolvable") {
       const unknown = [
-        width.kind === "unresolvable" ? `width: ${width.source}` : null,
-        height.kind === "unresolvable" ? `height: ${height.source}` : null
+        width.kind === "unresolvable" ? `width: ${plain(width.source)}` : null,
+        height.kind === "unresolvable" ? `height: ${plain(height.source)}` : null
       ].filter(Boolean);
       out.push({
         status: "needs_review",
@@ -36463,7 +36470,7 @@ function targetSize(document) {
       criterion: "2.5.8",
       rule: "si-target-02",
       target: el,
-      problem: `This control resolves to ${px(w)}x${px(h2)} CSS pixels from ${named} units (\`width: ${width.source}; height: ${height.source}\`), which sits exactly on the WCAG 2.2 minimum of 24 by 24. Browsers round sub-pixel values down, so a target at the limit in a relative unit frequently renders below it.`,
+      problem: `This control resolves to ${px(w)}x${px(h2)} CSS pixels from ${named} units (\`width: ${plain(width.source)}; height: ${plain(height.source)}\`), which sits exactly on the WCAG 2.2 minimum of 24 by 24. Browsers round sub-pixel values down, so a target at the limit in a relative unit frequently renders below it.`,
       details: [
         "Seen in real use: `width: 1.5rem; height: 1.5rem` is nominally 24px, but the browser computed 23.99 x 23.99 and a rendering checker reported it as a Level AA failure.",
         "Reported as needs review, not as a failure: without rendering we cannot show that this particular target falls short.",
@@ -36499,7 +36506,7 @@ function headingStructure(document) {
         target: here.el,
         problem: `The heading outline jumps from \`<h${prev.level}>\` to \`<h${here.level}>\`, skipping ${here.level - prev.level - 1} level(s).`,
         details: [
-          `Previous heading: <h${prev.level}> "${textOf(prev.el).slice(0, 48)}"`,
+          `Previous heading: <h${prev.level}> ${said(textOf(prev.el).slice(0, 48))}`,
           "A screen-reader user navigating by heading level lands in a gap and cannot tell what the missing level contained.",
           "Some tools classify this as a best practice rather than a strict failure. It is reported here because the corpus tells the agent not to do it."
         ],
@@ -36546,9 +36553,9 @@ function prohibitedNaming(document) {
         criterion: "1.3.1",
         rule: "si-aria-01",
         target: el,
-        problem: `\`${name}\` is prohibited on \`<${el.name}>\`, which has the implicit \`generic\` role. Assistive technology ignores it, so this label reaches nobody.`,
+        problem: `\`${name}\` is prohibited on \`<${tag(el)}>\`, which has the implicit \`generic\` role. Assistive technology ignores it, so this label reaches nobody.`,
         details: [
-          `The value that is being discarded: "${value.slice(0, 60)}"`,
+          `The value that is being discarded: ${said(value.slice(0, 60))}`,
           "ARIA prohibits naming attributes on roles that do not support a name. `generic` is one of them.",
           // A real false positive, found in use: a <div> with aria-label that had
           // no role in the file, but gained role="tablist" from
@@ -36600,11 +36607,11 @@ function clickHandlerOnNonInteractive(document) {
         criterion: "2.1.1",
         rule: "si-interactive-02",
         target: el,
-        problem: `<${el.name}> has a click handler, role="${role}" and tabindex="${tabindex}", so it is reachable and announced. This engine cannot verify that it also responds to Enter and Space, which the role requires.`,
+        problem: `<${tag(el)}> has a click handler, role=${said(role)} and tabindex=${said(tabindex)}, so it is reachable and announced. This engine cannot verify that it also responds to Enter and Space, which the role requires.`,
         details: [
           "A custom control must handle keydown for Enter and Space itself. A native <button> does this for free, which is why it is the better answer whenever it is available."
         ],
-        fix: `Use <button type="button"> instead of <${el.name}>, or confirm by hand that Enter and Space activate it.`
+        fix: `Use <button type="button"> instead of <${tag(el)}>, or confirm by hand that Enter and Space activate it.`
       });
       continue;
     }
@@ -36615,7 +36622,11 @@ function clickHandlerOnNonInteractive(document) {
         criterion: "2.1.1",
         rule: "si-interactive-03",
         target: el,
-        problem: `<${el.name} class="${attr(el, "class")}"> looks like a modal backdrop and has a click handler. That is fine ONLY if the same dismissal is reachable by keyboard \u2014 Escape, and a visible Close or Cancel button. This engine cannot see your key handlers, so it cannot confirm it.`,
+        problem: (
+          // A utility-class list on a real overlay runs past 120 characters, so
+          // the class attribute gets the longer cap.
+          `<${tag(el)} class=${said(attr(el, "class"), 300)}> looks like a modal backdrop and has a click handler. That is fine ONLY if the same dismissal is reachable by keyboard \u2014 Escape, and a visible Close or Cancel button. This engine cannot see your key handlers, so it cannot confirm it.`
+        ),
         details: [
           `Do not 'fix' this by adding tabindex and role="button" to the backdrop. A focusable backdrop is worse than none: it puts a meaningless stop in the tab order in front of the dialog content.`
         ],
@@ -36624,18 +36635,18 @@ function clickHandlerOnNonInteractive(document) {
       continue;
     }
     const missing = [];
-    if (!hasRole48) missing.push(role === "" ? "no role" : `role="${role}" is not an interactive role`);
-    if (!focusable) missing.push(tabindex === null ? "no tabindex" : `tabindex="${tabindex}"`);
+    if (!hasRole48) missing.push(role === "" ? "no role" : `role=${said(role)} is not an interactive role`);
+    if (!focusable) missing.push(tabindex === null ? "no tabindex" : `tabindex=${said(tabindex)}`);
     out.push({
       status: "failed",
       criterion: "2.1.1",
       rule: "si-interactive-01",
       target: el,
-      problem: `<${el.name}> has a click handler but is not keyboard operable (${missing.join(", ")}). A keyboard user cannot reach or activate it, and a screen reader announces no role.`,
+      problem: `<${tag(el)}> has a click handler but is not keyboard operable (${missing.join(", ")}). A keyboard user cannot reach or activate it, and a screen reader announces no role.`,
       details: [
         "Detected from the `" + handler + "` handler. In framework source this is `onClick` (React), `@click` (Vue), `(click)` (Angular) or `on:click` (Svelte)."
       ],
-      fix: `Replace <${el.name}> with <button type="button">, which is focusable, activates on Enter and Space, and announces itself as a button. Only add role and tabindex if a native element genuinely cannot be used \u2014 you then owe the key handling yourself.`
+      fix: `Replace <${tag(el)}> with <button type="button">, which is focusable, activates on Enter and Space, and announces itself as a button. Only add role and tabindex if a native element genuinely cannot be used \u2014 you then owe the key handling yourself.`
     });
   }
   return out;

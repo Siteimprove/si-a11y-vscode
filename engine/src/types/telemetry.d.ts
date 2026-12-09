@@ -38,4 +38,10 @@ export interface TelemetryStatus {
   notice: string;
   /** random, per installation; present only while enabled */
   installId?: string;
+  /**
+   * What the environment or the user's config set to supply a key or name a
+   * destination and was ignored, one sentence each (the place it was set, never
+   * the value); absent when nothing was. The key and the hosts are the build's own.
+   */
+  ignoredOverrides?: string[];
 }

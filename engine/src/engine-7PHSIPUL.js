@@ -29,7 +29,7 @@ import {
   unautomatableCriteria,
   unmeasuredTargets,
   untaggedRules
-} from "./engine-XR6IUD2T.js";
+} from "./engine-A3ZTXC3Q.js";
 import {
   SCHEMA_VERSION,
   markersOf,
@@ -37,7 +37,7 @@ import {
   selectorFor,
   sortFindings,
   toFinding
-} from "./engine-PQGSZUZ2.js";
+} from "./engine-XVMLHEW2.js";
 import {
   Device,
   Namespace,
@@ -46,7 +46,17 @@ import {
   criteria,
   criterionOf,
   h
-} from "./engine-A3J6WP2W.js";
+} from "./engine-4APW4FE3.js";
+import {
+  CLAUSE_MAX,
+  PATH_MAX,
+  oneLine,
+  plain,
+  quoted,
+  shownData,
+  shownList,
+  shownPath
+} from "./engine-IRQHBFB6.js";
 import {
   BRANCH_ATTR,
   DYNAMIC_ATTR,
@@ -6466,6 +6476,16 @@ var NS_BY_URI = /* @__PURE__ */ new Map([
   ["http://www.w3.org/1998/Math/MathML", Namespace.MathML]
 ]);
 var childrenOf = (node) => "childNodes" in node ? node.childNodes : [];
+var MAX_NESTING_DEPTH = 512;
+function nestingDepth(root2) {
+  let deepest = 0;
+  const stack = [{ node: root2, depth: 0 }];
+  for (let entry = stack.pop(); entry !== void 0; entry = stack.pop()) {
+    if (entry.depth > deepest) deepest = entry.depth;
+    for (const child of childrenOf(entry.node)) stack.push({ node: child, depth: entry.depth + 1 });
+  }
+  return deepest;
+}
 function collectStylesheetLinks(node, sink) {
   if (node.nodeName === "link") {
     const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value]));
@@ -6639,6 +6659,12 @@ function pageFromSource(html, css = "", { device = Device.standard(), wrap = tru
   } else {
     root2 = parseFragment(html);
   }
+  const depth = nestingDepth(root2);
+  if (depth > MAX_NESTING_DEPTH) {
+    throw new Error(
+      `the markup nests elements ${depth} levels deep and this engine assesses at most ${MAX_NESTING_DEPTH} (the depth at which browsers' own HTML parsers stop nesting); nothing in it was assessed`
+    );
+  }
   const inlineStyleText = [];
   collectStyleText(root2, inlineStyleText);
   const unresolvedStylesheets = [];
@@ -6793,7 +6819,7 @@ function scopeReport({
     {
       code: "no_css",
       reason: "no CSS supplied",
-      detail: unresolvedStylesheets.length > 0 ? `These criteria depend on computed style. This markup links ${unresolvedStylesheets.join(", ")}, which was not read \u2014 read the file and pass its contents as \`css\`.` : "These criteria depend on computed style. Pass the component's CSS to have them evaluated.",
+      detail: unresolvedStylesheets.length > 0 ? `These criteria depend on computed style. This markup links ${shownList(unresolvedStylesheets)}, which was not read \u2014 read the file and pass its contents as \`css\`.` : "These criteria depend on computed style. Pass the component's CSS to have them evaluated.",
       criteria: styleBlocked.map(describe2)
     },
     {
@@ -6825,7 +6851,20 @@ function scopeReport({
 // src/assess.js
 var ENGINE = "alfa";
 var messageOf2 = (e) => e instanceof Error ? e.message : String(e);
-async function assess({ html, css = "", answers = {}, includePassed = false, stylesheetsRead = [] } = {}, { fromTransformer = false } = {}) {
+async function assess(input = {}, origin = {}) {
+  try {
+    return await assessMarkup(input, origin);
+  } catch (e) {
+    if (!(e instanceof RangeError) || !/call stack/i.test(e.message)) throw e;
+    return {
+      error: {
+        code: "parse_failed",
+        message: "Could not assess the supplied markup: it is nested or structured too deeply for this engine (the call stack ran out while walking it). Nothing in it was assessed."
+      }
+    };
+  }
+}
+async function assessMarkup({ html, css = "", answers = {}, includePassed = false, stylesheetsRead = [] }, { fromTransformer = false }) {
   const started = process.hrtime.bigint();
   if (typeof html !== "string" || html.trim() === "") {
     return {
@@ -6842,7 +6881,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
     return {
       error: {
         code: "parse_failed",
-        message: `Could not parse the supplied markup or CSS: ${messageOf2(e)}`
+        message: `Could not parse the supplied markup or CSS: ${oneLine(messageOf2(e), CLAUSE_MAX)}`
       }
     };
   }
@@ -6875,7 +6914,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
         status: "engine_error",
         criterion: entry.criteria[0] ?? null,
         engines: { [ENGINE]: { rule: entry.id, outcome: "error" } },
-        problem: `Rule ${entry.id} failed to evaluate: ${messageOf2(e)}`
+        problem: `Rule ${entry.id} failed to evaluate: ${oneLine(messageOf2(e), CLAUSE_MAX)}`
       });
       continue;
     }
@@ -6929,7 +6968,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
     findings.push({
       status: "engine_error",
       criterion: null,
-      problem: `Siteimprove checks failed to evaluate: ${messageOf2(e)}`
+      problem: `Siteimprove checks failed to evaluate: ${oneLine(messageOf2(e), CLAUSE_MAX)}`
     });
   }
   const sorted = sortFindings(findings);
@@ -6961,7 +7000,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
   });
   const warnings = [];
   if (unresolvedStylesheets.length > 0) {
-    const named = unresolvedStylesheets.join(", ");
+    const named = shownList(unresolvedStylesheets);
     warnings.push(
       // When the caller told us which links it DID read, the remainder are
       // known-unread, however much css was supplied — that is not a "verify"
@@ -6969,11 +7008,11 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
       css.trim() === "" || someRead ? {
         code: "stylesheet_not_resolved",
         message: `This markup links ${unresolvedStylesheets.length} stylesheet(s) that were NOT read: ${named}. Style-dependent criteria were judged without them, so the findings are incomplete. Read the file and pass its contents as \`css\`.`,
-        stylesheets: unresolvedStylesheets
+        stylesheets: shownData(unresolvedStylesheets)
       } : {
         code: "stylesheet_not_verified",
         message: `This markup links ${named}, which this engine cannot read. You did supply css, so this is likely already covered \u2014 but if that css is not the contents of the linked file(s), the style-dependent findings are incomplete.`,
-        stylesheets: unresolvedStylesheets
+        stylesheets: shownData(unresolvedStylesheets)
       }
     );
   }
@@ -6988,7 +7027,7 @@ async function assess({ html, css = "", answers = {}, includePassed = false, sty
   for (const { sheet, message } of unparseableStylesheets) {
     warnings.push({
       code: "stylesheet_unparseable",
-      message: `The ${sheet} could not be parsed as CSS and was dropped (${message}). Style-dependent criteria were judged without it, so those findings may be incomplete. Fix the CSS syntax and check again.`,
+      message: `The ${sheet} could not be parsed as CSS and was dropped (${oneLine(message, CLAUSE_MAX)}). Style-dependent criteria were judged without it, so those findings may be incomplete. Fix the CSS syntax and check again.`,
       stylesheet: sheet
     });
   }
@@ -7048,7 +7087,7 @@ function explain(criterion) {
     return {
       error: {
         code: "unknown_criterion",
-        message: `"${criterion}" is not a WCAG 2.2 Level A or AA success criterion.`
+        message: `${quoted(criterion)} is not a WCAG 2.2 Level A or AA success criterion.`
       }
     };
   }
@@ -7084,10 +7123,10 @@ function explain(criterion) {
 // src/frameworks/index.js
 import { extname, basename } from "node:path";
 var REGISTRY = [
-  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-PBVISDMD.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
+  { ext: [".jsx", ".tsx"], id: "jsx", load: () => import("./engine-DI4DDPFS.js"), fn: "transformJsx", label: "React (JSX/TSX)" },
   { ext: [".vue"], id: "vue", load: () => import("./engine-EHGMYEAQ.js"), fn: "transformVue", label: "Vue single-file component" },
   { ext: [".svelte"], id: "svelte", load: () => import("./engine-SNITLBUE.js"), fn: "transformSvelte", label: "Svelte component" },
-  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-ZMJMENXZ.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
+  { ext: [".html", ".htm"], id: "angular", load: () => import("./engine-VQ24UDSJ.js"), fn: "transformAngular", label: "Angular template", onlyIf: isAngularTemplate }
 ];
 var ANGULAR_SIGNAL = /\*ng[A-Z]\w*|\[\([\w.-]+\)\]|\[(?:attr\.|class\.|style\.|[\w.-]+)\]="|\(\w[\w.-]*\)="|@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b|\bng-template\b|\[ngClass\]|\[ngStyle\]|\bngModel\b|\brouterLink\b/;
 function isAngularTemplate(source, file) {
@@ -7299,7 +7338,7 @@ function whyUndecidable(f, unresolved = []) {
   return null;
 }
 var messageOf3 = (e) => typeof e === "object" && e !== null && "message" in e && e.message != null ? String(e.message) : String(e);
-async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-VQI6YJJL.js"), markup = "" } = {}) {
+async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRoot, { loadCss = () => import("./engine-WFQQATY6.js"), markup = "" } = {}) {
   const parts = [];
   const warnings = [];
   let stylesheets = null;
@@ -7310,11 +7349,11 @@ async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRo
       css = await loadCss();
     } catch (e) {
       css = null;
-      const imports = cssImports.length > 0 ? ` The ${cssImports.length} imported stylesheet(s) (${cssImports.join(", ")}) were not read.` : "";
+      const imports = cssImports.length > 0 ? ` The ${cssImports.length} imported stylesheet(s) (${shownList(cssImports)}) were not read.` : "";
       warnings.push({
         code: "stylesheet_resolution_unavailable",
-        message: `The stylesheet resolver could not be loaded (${messageOf3(e)}), so no imported stylesheet and no built Tailwind output was read.${imports} Contrast (1.4.3, 1.4.11), use of colour and text spacing were judged without them; a clean result says nothing about them.`,
-        stylesheets: cssImports
+        message: `The stylesheet resolver could not be loaded (${oneLine(messageOf3(e), CLAUSE_MAX)}), so no imported stylesheet and no built Tailwind output was read.${imports} Contrast (1.4.3, 1.4.11), use of colour and text spacing were judged without them; a clean result says nothing about them.`,
+        stylesheets: shownData(cssImports)
       });
     }
     if (css && typeof css.resolveCss === "function") {
@@ -7334,8 +7373,8 @@ async function resolveStyles(cssImports, file, explicitCss, inlineCss, projectRo
         } catch (e) {
           warnings.push({
             code: "tailwind_detection_failed",
-            message: `Looking for a built Tailwind stylesheet failed (${messageOf3(e)}). If this project uses Tailwind, its class names carried no colour or size information here, so contrast (1.4.3, 1.4.11) and text-spacing criteria were judged without the generated sheet; a clean result says nothing about them. Pass the built css as \`css\`.`,
-            reason: messageOf3(e)
+            message: `Looking for a built Tailwind stylesheet failed (${oneLine(messageOf3(e), CLAUSE_MAX)}). If this project uses Tailwind, its class names carried no colour or size information here, so contrast (1.4.3, 1.4.11) and text-spacing criteria were judged without the generated sheet; a clean result says nothing about them. Pass the built css as \`css\`.`,
+            reason: oneLine(messageOf3(e), CLAUSE_MAX)
           });
         }
       }
@@ -7369,7 +7408,7 @@ async function assessComponent({ source, file, css = "", projectRoot, answers = 
     return {
       error: {
         code: "transform_failed",
-        message: `Could not convert ${file} into assessable markup. ` + (t.notes.join("; ") || "No recognised framework markup was found.") + ` Supported: ${supportedFrameworks.map((f) => f.extensions.join("/")).join(", ")}.`,
+        message: `Could not convert ${shownPath(file)} into assessable markup. ` + (oneLine(t.notes.join("; "), 3 * CLAUSE_MAX) || "No recognised framework markup was found.") + ` Supported: ${supportedFrameworks.map((f) => f.extensions.join("/")).join(", ")}.`,
         framework: t.framework
       }
     };
@@ -7400,7 +7439,12 @@ async function assessComponent({ source, file, css = "", projectRoot, answers = 
       },
       selector: u.element ?? null,
       html: null,
-      problem: `\`${u.name}\`${u.element ? ` on <${u.element}>` : ""} is set from an expression (${u.expression}), so this engine could not check it. ${u.reason}`,
+      problem: (
+        // The name, the element and the expression are the component's source
+        // text (the transformers already flatten and cut the expression); each is
+        // held to one line and its cap here, where the sentence is built.
+        `\`${plain(u.name)}\`${u.element ? ` on <${plain(u.element)}>` : ""} is set from an expression (${plain(u.expression)}), so this engine could not check it. ${oneLine(u.reason, CLAUSE_MAX)}`
+      ),
       details: [
         "This component was assessed as a static approximation. Literal values were checked; this one was not, and no conclusion about it should be drawn from a clean result."
       ],
@@ -7447,11 +7491,17 @@ async function assessComponent({ source, file, css = "", projectRoot, answers = 
         note: "This component was not executed. It was converted to an HTML skeleton and assessed statically. Literal values were checked for real; dynamic expressions were not, and are listed as needs_review. A clean result says nothing about the dynamic values.",
         unresolvedCount: t.unresolved.length,
         criteriaInDoubt: [...doubted].sort((a, b) => a.localeCompare(b, void 0, { numeric: true })),
-        transformNotes: t.notes,
-        cssImports: t.cssImports,
+        // The transformer's notes and the import specifiers are the component's
+        // own text in places: each on one line and capped (src/sanitise.js, S1).
+        transformNotes: shownData(t.notes, CLAUSE_MAX),
+        cssImports: shownData(t.cssImports),
         // Which of those were actually read, which do not exist, and which this
         // engine refused (outside the project root, a symlink out of it, not CSS).
-        stylesheets: styles.stylesheets,
+        stylesheets: styles.stylesheets === null ? null : {
+          ...styles.stylesheets,
+          unresolved: shownData(styles.stylesheets.unresolved),
+          refused: styles.stylesheets.refused.map((r) => ({ specifier: plain(r.specifier, PATH_MAX), reason: oneLine(r.reason, CLAUSE_MAX) }))
+        },
         // Angular only: the .component.ts read beside the template, with what it declared.
         ...t.componentSource ? { componentSource: t.componentSource } : {}
       }

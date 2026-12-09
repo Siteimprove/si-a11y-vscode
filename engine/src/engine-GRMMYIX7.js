@@ -18,12 +18,13 @@ import {
   renderManifest,
   unautomatableCriteria,
   untaggedRules
-} from "./engine-XR6IUD2T.js";
+} from "./engine-A3ZTXC3Q.js";
 import {
   LEVELS,
   WCAG_VERSION,
   criteria
-} from "./engine-A3J6WP2W.js";
+} from "./engine-4APW4FE3.js";
+import "./engine-IRQHBFB6.js";
 import "./engine-IKMJQLZN.js";
 export {
   BASELINE,

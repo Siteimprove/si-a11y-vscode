@@ -6,6 +6,9 @@ import {
   classAttribute
 } from "./engine-DKX7YFGU.js";
 import {
+  repositoryRootFor
+} from "./engine-24LBYBHY.js";
+import {
   PARSE_OPTIONS,
   collectImports,
   collectRootJsx,
@@ -27,9 +30,6 @@ import {
   walk
 } from "./engine-OHF2GPHJ.js";
 import {
-  repositoryRootFor
-} from "./engine-C4RFJYSI.js";
-import {
   createNotes,
   errorMessage
 } from "./engine-2IUTDS7D.js";
@@ -37,7 +37,8 @@ import {
   cleanAbsolute,
   fileInsideRoot,
   realOrSelf
-} from "./engine-O5JLHGAJ.js";
+} from "./engine-7HM4EPMZ.js";
+import "./engine-IRQHBFB6.js";
 import {
   BOOLEANISH_STRING_ATTRS,
   BOOLEAN_ATTRS,

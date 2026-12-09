@@ -5,10 +5,10 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   readComponentMetadata
 } from "./engine-BLBDJOHM.js";
-import "./engine-OHF2GPHJ.js";
 import {
   projectRootFor
-} from "./engine-C4RFJYSI.js";
+} from "./engine-24LBYBHY.js";
+import "./engine-OHF2GPHJ.js";
 import {
   parseFragment
 } from "./engine-AJX6UXP2.js";
@@ -23,7 +23,12 @@ import {
   staticLiteral,
   truncate
 } from "./engine-2IUTDS7D.js";
-import "./engine-O5JLHGAJ.js";
+import "./engine-7HM4EPMZ.js";
+import {
+  CLAUSE_MAX,
+  oneLine,
+  shownPath
+} from "./engine-IRQHBFB6.js";
 import {
   BOOLEAN_ATTRS,
   BRANCH_ATTR,
@@ -613,7 +618,7 @@ function siblingComponentSource(file) {
   }
   const rel = relative(root, real);
   if (rel.startsWith("..") || isAbsolute(rel)) {
-    return { path, text: null, refused: `${path} links to ${real}, outside the project root ${root}, and was NOT read` };
+    return { path, text: null, refused: `${shownPath(path)} links to ${shownPath(real)}, outside the project root ${shownPath(root)}, and was NOT read` };
   }
   try {
     return { path, text: readFileSync(real, "utf8"), refused: null };
@@ -654,7 +659,7 @@ function transformAngular(source, options = {}) {
         );
         warnings.push({
           code: "angular_component_source_missing",
-          message: (sibling.refused !== null ? `${sibling.refused}, so its styleUrls and inline ` : `No ${sibling.path} was found beside this template, so its styleUrls and inline `) + "`styles` could not be read. Contrast (1.4.3, 1.4.11) and other style-dependent criteria were judged with no stylesheet; a clean result says nothing about them. Keep the class file beside the template, or pass its stylesheets as `css`.",
+          message: (sibling.refused !== null ? `${oneLine(sibling.refused, CLAUSE_MAX)}, so its styleUrls and inline ` : `No ${shownPath(sibling.path)} was found beside this template, so its styleUrls and inline `) + "`styles` could not be read. Contrast (1.4.3, 1.4.11) and other style-dependent criteria were judged with no stylesheet; a clean result says nothing about them. Keep the class file beside the template, or pass its stylesheets as `css`.",
           path: sibling.path
         });
       }

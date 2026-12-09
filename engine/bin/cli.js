@@ -6,13 +6,13 @@ const require = __siA11yCreateRequire(import.meta.url);
 import {
   linkedStylesheets,
   readLinkedStylesheets
-} from "../src/engine-6KKJXF74.js";
+} from "../src/engine-SCUNXVPR.js";
 import {
   assess,
   assessComponent,
   isFrameworkFile,
   templateSyntaxNotes
-} from "../src/engine-3LR6IYXE.js";
+} from "../src/engine-7PHSIPUL.js";
 import {
   CONFIG_FILE,
   IGNORE_FILE,
@@ -31,7 +31,7 @@ import {
   setUserTelemetry,
   statusLine,
   telemetryStatus
-} from "../src/engine-ARXFRXFH.js";
+} from "../src/engine-W37CE454.js";
 import {
   emptyReport,
   renderBlockMessage,
@@ -40,39 +40,63 @@ import {
   renderModeLine,
   renderSkipText,
   renderTrailerText
-} from "../src/engine-P7XRTVGJ.js";
-import "../src/engine-C4RFJYSI.js";
+} from "../src/engine-CDP75HAD.js";
+import {
+  MARKUP_EXTENSIONS
+} from "../src/engine-5CNHAIG2.js";
+import "../src/engine-BLBDJOHM.js";
+import "../src/engine-24LBYBHY.js";
+import "../src/engine-OHF2GPHJ.js";
 import "../src/engine-AJX6UXP2.js";
 import "../src/engine-2IUTDS7D.js";
 import {
   cleanAbsolute,
-  insideRoot
-} from "../src/engine-O5JLHGAJ.js";
-import "../src/engine-XR6IUD2T.js";
+  insideRoot,
+  typedFile
+} from "../src/engine-7HM4EPMZ.js";
+import "../src/engine-A3ZTXC3Q.js";
 import {
   SCHEMA_VERSION
-} from "../src/engine-PQGSZUZ2.js";
-import "../src/engine-A3J6WP2W.js";
+} from "../src/engine-XVMLHEW2.js";
+import "../src/engine-4APW4FE3.js";
+import {
+  CLAUSE_MAX,
+  LIST_MAX,
+  PATH_MAX,
+  oneLine,
+  quoted,
+  shown,
+  shownList,
+  shownPath
+} from "../src/engine-IRQHBFB6.js";
 import "../src/engine-IKMJQLZN.js";
 
 // bin/cli.js
 import { readFileSync, existsSync, writeFileSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { devNull } from "node:os";
 import { extname, basename, join, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 var refusedByFence = [];
-for (const a of process.argv.slice(2)) {
+var argv = process.argv.slice(2);
+var endOfOptions = argv.indexOf("--");
+var beforeMarker = endOfOptions === -1 ? argv : argv.slice(0, endOfOptions);
+var operands = endOfOptions === -1 ? [] : argv.slice(endOfOptions + 1);
+for (const a of beforeMarker) {
   const m = /^--(host|trigger)=(.+)$/.exec(a);
   if (m) process.env[`SI_A11Y_${m[1].toUpperCase()}`] ??= m[2];
 }
-var args = process.argv.slice(2).filter((a) => !/^--(host|trigger)=/.test(a));
+var args = beforeMarker.filter((a) => !/^--(host|trigger)=/.test(a));
 var command = args[0];
 var jsonMode = args.includes("--json");
+var GIT_NO_REPOSITORY_PROGRAMS = ["-c", "core.fsmonitor=false", "-c", `core.hooksPath=${devNull}`];
 var usage = `si-a11y \u2014 local accessibility assessment, no account and no network
 
   si-a11y check [file...]      assess HTML and framework components (JSX/TSX, Vue, Angular, Svelte)
                               with no file, checks markup changed in git
+  si-a11y check -- <file...>   the same; every argument after -- is a file, so one whose name
+                              starts with a dash can be checked
   si-a11y check --json [file...]
                               the same run as one JSON document on stdout: per-file results in
                               the shape the MCP tools return, every skipped file with its reason,
@@ -149,13 +173,15 @@ if (command === "telemetry") {
   const status = telemetryStatus({ cwd: process.cwd() });
   process.stdout.write(`${statusLine(status)}
 `);
+  const ignoredOverrides = (status.ignoredOverrides ?? []).map((line) => `  ignored:     ${line}
+`).join("");
   if (status.buildEnabled === false) {
     process.stdout.write(
       `  This build carries no integration key, so no usage event is ever queued or sent and nothing
   is written under ~/.si-a11y. There is nothing to opt out of. If a later build enables it, the
   fields would be: ${status.fields.join(", ")} (see PRIVACY.md).
   environment: ${status.environment} (${status.environmentSource})
-`
+` + ignoredOverrides
     );
   } else {
     process.stdout.write(
@@ -166,13 +192,13 @@ if (command === "telemetry") {
                ${status.optOut.repository}
                ${status.optOut.user}
 ` + (status.installId ? `  install id:  ${status.installId} (random; the only identifier)
-` : "")
+` : "") + ignoredOverrides
     );
   }
   process.exit(0);
 }
 if (command === "coverage") {
-  const { manifest, renderManifest } = await import("../src/engine-HMMG3VVQ.js");
+  const { manifest, renderManifest } = await import("../src/engine-GRMMYIX7.js");
   const m = manifest();
   if (!m.baseline.ok) {
     process.stderr.write(
@@ -193,7 +219,15 @@ if (command !== "check") {
 ${usage}`);
   process.exit(2);
 }
-var files = args.slice(1).filter((a) => !a.startsWith("-"));
+var unknownOptions = args.slice(1).filter((a) => a.startsWith("-") && a !== "--json" && a !== "--all");
+if (unknownOptions.length > 0) {
+  process.stderr.write(
+    `Unknown option ${unknownOptions.map((o) => JSON.stringify(o)).join(", ")} for \`si-a11y check\` (it takes --json and --all). To check a file whose name starts with a dash, put it after \`--\`: si-a11y check -- -name.html
+`
+  );
+  process.exit(2);
+}
+var files = [...args.slice(1).filter((a) => !a.startsWith("-")), ...operands];
 var scanAll = args.includes("--all");
 if (files.length === 0) {
   const listed = scanAll ? listTracked() : listChanged();
@@ -206,24 +240,24 @@ if (files.length === 0) {
     process.exit(0);
   }
   if (files.length === 0) {
-    const message = scanAll ? `No tracked markup files in ${listed.root}.` : `No changed markup files in ${listed.root} (${listed.how}). Pass a path explicitly, or use --all to sweep the repository.`;
+    const message = scanAll ? `No tracked markup files in ${shownPath(listed.root)}.` : `No changed markup files in ${shownPath(listed.root)} (${listed.how}). Pass a path explicitly, or use --all to sweep the repository.`;
     process.stdout.write(jsonMode ? `${JSON.stringify(emptyReport(message, SCHEMA_VERSION), null, 2)}
 ` : `${message}
 `);
     process.exit(0);
   }
-  process.stderr.write(`${files.length} ${listed.how} markup file(s) found in ${listed.root}
+  process.stderr.write(`${files.length} ${listed.how} markup file(s) found in ${shownPath(listed.root)}
 `);
 }
 function git(args2, cwd) {
   try {
-    return execFileSync("git", args2, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").map((l) => l.trim()).filter(Boolean);
+    return execFileSync("git", [...GIT_NO_REPOSITORY_PROGRAMS, ...args2], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").map((l) => l.trim()).filter(Boolean);
   } catch {
     return [];
   }
 }
 function isMarkupPath(f) {
-  return /\.(html?|jsx|tsx|vue|svelte)$/i.test(f);
+  return MARKUP_EXTENSIONS.has(extname(f).toLowerCase());
 }
 function gitRoot() {
   return git(["rev-parse", "--show-toplevel"])[0] ?? null;
@@ -264,7 +298,7 @@ function configFor(absolute) {
 }
 var MARKUP = /* @__PURE__ */ new Set([".html", ".htm"]);
 var STYLE = /* @__PURE__ */ new Set([".css"]);
-var COMPONENT = /* @__PURE__ */ new Set([".jsx", ".tsx", ".vue", ".svelte", ".astro"]);
+var COMPONENT = /* @__PURE__ */ new Set([...[...MARKUP_EXTENSIONS].filter((e) => !MARKUP.has(e)), ".astro"]);
 var report = {
   schemaVersion: SCHEMA_VERSION,
   summary: { assessedFiles: 0, skippedFiles: 0, failed: 0, needsReview: 0, errors: 0, blocking: 0, suppressed: 0, suppressedByLevels: 0, mode: "advisory", enforced: [], source: null, sources: [], modeLine: "", configProblems: [], blockMessage: "" },
@@ -293,17 +327,17 @@ var emit = (text) => {
   if (!jsonMode && text) process.stdout.write(text);
 };
 for (const { path, root } of refusedByFence) {
-  emit(renderSkipText({ ...skip(path, "invalid_path", `listed by git but its real location is outside the work tree ${root}`), file: path }));
+  emit(renderSkipText({ ...skip(path, "invalid_path", `listed by git but its real location is outside the work tree ${shownPath(root)}`), file: path }));
 }
 for (const file of files) {
   const absolute = cleanAbsolute(file);
   if (absolute === null) {
-    emit(renderSkipText({ ...skip(file, "invalid_path", `not a usable path (${JSON.stringify(file)}: empty, or carries a NUL byte)`), file }));
+    emit(renderSkipText({ ...skip(file, "invalid_path", `not a usable path (${quoted(file, PATH_MAX)}: empty, or carries a NUL byte)`), file }));
     continue;
   }
   if (!existsSync(absolute)) {
     skip(file, "not_found", "not found");
-    process.stderr.write(`skip ${file} \u2014 not found
+    process.stderr.write(`skip ${shownPath(file)} \u2014 not found
 `);
     continue;
   }
@@ -326,13 +360,23 @@ for (const file of files) {
     continue;
   }
   if (!MARKUP.has(ext) && !COMPONENT.has(ext)) {
-    emit(renderSkipText({ ...skip(file, "not_markup", `not an HTML or component file (${ext || "no extension"})`), file }));
+    emit(renderSkipText({ ...skip(file, "not_markup", `not an HTML or component file (${ext ? shown(ext) : "no extension"})`), file }));
+    continue;
+  }
+  const real = typedFile(absolute, /* @__PURE__ */ new Set([...MARKUP_EXTENSIONS, ext]));
+  if ("refused" in real && real.refused === "real_extension") {
+    emit(
+      renderSkipText({
+        ...skip(file, "not_markup", `a link to a file that is not an HTML or component file (${real.extension ? shown(real.extension) : "no extension"}); not read`),
+        file
+      })
+    );
     continue;
   }
   const source = readFileSync(absolute, "utf8");
   const framework = isFrameworkFile(file, source);
   if (!framework && !MARKUP.has(ext)) {
-    emit(renderSkipText({ ...skip(file, "unsupported_framework", `unsupported framework (${ext})`), file }));
+    emit(renderSkipText({ ...skip(file, "unsupported_framework", `unsupported framework (${shown(ext)})`), file }));
     continue;
   }
   let result;
@@ -343,7 +387,7 @@ for (const file of files) {
     const missed = "error" in component ? [] : component.scope.staticApproximation.cssImports;
     if (missed.length > 0) {
       notes.push(
-        `imports ${missed.join(", ")} \u2014 if those were not resolved, contrast and text-spacing findings are incomplete`
+        `imports ${shownList(missed)} \u2014 if those were not resolved, contrast and text-spacing findings are incomplete`
       );
     }
   } else {
@@ -354,16 +398,21 @@ for (const file of files) {
     let stylesheetsRead = linked.read.map((r) => r.href);
     if (linked.read.length > 0) {
       notes.push(
-        `read ${linked.read.length} linked stylesheet(s): ` + linked.read.map((r) => `${r.href} (${r.bytes} bytes)`).join(", ")
+        `read ${linked.read.length} linked stylesheet(s): ` + shownList(linked.read, { show: (r) => `${shown(
+          /** @type {{ href: string }} */
+          r.href
+        )} (${/** @type {{ bytes: number }} */
+        r.bytes} bytes)` })
       );
     }
-    for (const u of linked.unread) notes.push(`linked ${u.href} NOT read \u2014 ${u.reason}`);
+    for (const u of linked.unread.slice(0, LIST_MAX)) notes.push(`linked ${shown(u.href)} NOT read \u2014 ${oneLine(u.reason, CLAUSE_MAX)}`);
+    if (linked.unread.length > LIST_MAX) notes.push(`${linked.unread.length - LIST_MAX} more linked stylesheet(s) NOT read`);
     let noExternalStylesheet = false;
     if (css === "") {
       const sibling = absolute.replace(/\.html?$/i, ".css");
       if (existsSync(sibling)) {
         css = readFileSync(sibling, "utf8");
-        notes.push(`using sibling stylesheet ${basename(sibling)}` + (hrefs.length > 0 ? " \u2014 it is not what the page links" : ""));
+        notes.push(`using sibling stylesheet ${shownPath(basename(sibling))}` + (hrefs.length > 0 ? " \u2014 it is not what the page links" : ""));
       } else if (hrefs.length === 0) {
         noExternalStylesheet = true;
       }
@@ -372,7 +421,7 @@ for (const file of files) {
     if (noExternalStylesheet && !("error" in result)) notes.push(noStylesheetNote(result));
   }
   if ("error" in result) {
-    const entry2 = skip(file, "error", `NOT assessed \u2014 ${result.error.code}: ${result.error.message}`, { error: result.error });
+    const entry2 = skip(file, "error", `NOT assessed \u2014 ${result.error.code}: ${oneLine(result.error.message)}`, { error: result.error });
     emit(renderErrorText({ ...entry2, file }));
     continue;
   }

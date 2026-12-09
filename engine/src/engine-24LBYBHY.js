@@ -7,11 +7,20 @@ import {
   atImportTarget
 } from "./engine-2IUTDS7D.js";
 import {
+  MAX_PATH_LENGTH,
   cleanAbsolute,
   fileInsideRoot,
   insideRoot,
   realOrSelf
-} from "./engine-O5JLHGAJ.js";
+} from "./engine-7HM4EPMZ.js";
+import {
+  CLAUSE_MAX,
+  oneLine,
+  shown,
+  shownData,
+  shownList,
+  shownPath
+} from "./engine-IRQHBFB6.js";
 
 // src/frameworks/css.js
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -165,10 +174,13 @@ function resolveSpecifier(specifier, fromDir, root) {
   if (isRemote(specifier)) return void 0;
   const bare = specifier.replace(/[?#].*$/, "");
   if (bare === "") return { refused: "names no file" };
+  if (bare.length > MAX_PATH_LENGTH) {
+    return { refused: `the specifier is ${bare.length} characters long, longer than any file path (${MAX_PATH_LENGTH}); not read` };
+  }
   if (isAbsolute(bare)) {
     const real = realOrSelf(bare);
     if (safeStat(real)?.isFile() && insideRoot(bare, root) === null) {
-      return { refused: `${bare} is an absolute path outside the project root ${root}; not read` };
+      return { refused: `${shownPath(bare)} is an absolute path outside the project root ${shownPath(root)}; not read` };
     }
   }
   const ext = extname(bare).toLowerCase();
@@ -601,23 +613,30 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, m
   if (refused.length > 0) {
     warnings.push({
       code: "stylesheet_import_refused",
-      message: `This component names ${refused.length} stylesheet(s) this engine will not read: ` + refused.map((r) => `${r.specifier} (${r.reason})`).join("; ") + ". Contrast and other style-dependent criteria were judged without them, so the findings are incomplete. Only .css/.pcss files inside the project are read; build preprocessor sources and pass the output as `css`.",
-      stylesheets: refused.map((r) => r.specifier),
-      reasons: refused.map((r) => r.reason)
+      message: `This component names ${refused.length} stylesheet(s) this engine will not read: ` + shownList(refused, { show: (r) => `${shown(
+        /** @type {Refused} */
+        r.specifier
+      )} (${oneLine(
+        /** @type {Refused} */
+        r.reason,
+        CLAUSE_MAX
+      )})`, separator: "; " }) + ". Contrast and other style-dependent criteria were judged without them, so the findings are incomplete. Only .css/.pcss files inside the project are read; build preprocessor sources and pass the output as `css`.",
+      stylesheets: shownData(refused.map((r) => r.specifier)),
+      reasons: shownData(refused.map((r) => r.reason), CLAUSE_MAX)
     });
   }
   if (unresolved.length > 0) {
-    const named = unresolved.join(", ");
+    const named = shownList(unresolved);
     warnings.push({
       code: "stylesheet_import_not_resolved",
       message: `This component imports ${unresolved.length} stylesheet(s) that could NOT be read: ${named}. Contrast and other style-dependent criteria were judged without them, so the findings are incomplete. Check the paths exist relative to the file being assessed, or read the files yourself and pass their contents as \`css\`.`,
-      stylesheets: unresolved
+      stylesheets: shownData(unresolved)
     });
   }
   if (tailwind && tailwind.path === null && tailwind.configPath) {
     warnings.push({
       code: "tailwind_stylesheet_missing",
-      message: `This project uses Tailwind (${tailwind.configPath}) but no built stylesheet was found, so Tailwind class names carry no colour or size information here. Contrast (1.4.3, 1.4.11) and text-spacing criteria could NOT be assessed at all \u2014 a clean result says nothing about them, or about use of colour (1.4.1). Before you report anything: build the stylesheet (\`npm run build\`; if that script fails for a reason of its own, build the CSS alone, for example \`npx vite build\`), then check again every markup file that was checked before the build, this one included, and fix what the new run reports. Or pass the generated css directly as \`css\`. If no stylesheet can be built, say in your report that contrast was not checked.`,
+      message: `This project uses Tailwind (${shownPath(tailwind.configPath)}) but no built stylesheet was found, so Tailwind class names carry no colour or size information here. Contrast (1.4.3, 1.4.11) and text-spacing criteria could NOT be assessed at all \u2014 a clean result says nothing about them, or about use of colour (1.4.1). Before you report anything: build the stylesheet (\`npm run build\`; if that script fails for a reason of its own, build the CSS alone, for example \`npx vite build\`), then check again every markup file that was checked before the build, this one included, and fix what the new run reports. Or pass the generated css directly as \`css\`. If no stylesheet can be built, say in your report that contrast was not checked.`,
       config: tailwind.configPath,
       reason: tailwind.reason ?? null
     });
@@ -625,7 +644,7 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, m
   if (tailwind && tailwind.path && tailwind.staleAgainst) {
     warnings.push({
       code: "tailwind_stylesheet_stale",
-      message: `The built stylesheet ${tailwind.path} is OLDER than ${tailwind.staleAgainst} \u2014 the colour and size verdicts below were computed against styles the page no longer has. Rebuild the project (for example \`npm run build\`), then re-run this check.`,
+      message: `The built stylesheet ${shownPath(tailwind.path)} is OLDER than ${shownPath(tailwind.staleAgainst)} \u2014 the colour and size verdicts below were computed against styles the page no longer has. Rebuild the project (for example \`npm run build\`), then re-run this check.`,
       built: tailwind.path,
       newerSource: tailwind.staleAgainst
     });
@@ -637,15 +656,15 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, m
     } catch (e) {
       warnings.push({
         code: "tailwind_class_check_failed",
-        message: `The check for Tailwind colour classes that produced no CSS could not run (${e instanceof Error ? e.message : String(e)}). Whether every colour class in this file has a rule in ${tailwind.path} is NOT known; the findings themselves are unaffected.`,
+        message: `The check for Tailwind colour classes that produced no CSS could not run (${oneLine(e instanceof Error ? e.message : String(e), CLAUSE_MAX)}). Whether every colour class in this file has a rule in ${shownPath(tailwind.path)} is NOT known; the findings themselves are unaffected.`,
         built: tailwind.path
       });
     }
     if (classes.length > 0) {
       warnings.push({
         code: "tailwind_class_without_rule",
-        message: `${classes.length} Tailwind colour class(es) in this file produced no CSS: ${classes.join(", ")}. The built stylesheet ${tailwind.path} has no rule for them, so the colour each was meant to set is NOT applied, and contrast (1.4.3, 1.4.11) for that element and the text inside it may have been assessed against the wrong colour; a clean result says nothing about it. Either the stylesheet is older than this file (rebuild, for example \`npm run build\`, and check again), or Tailwind could not generate the class: an opacity modifier on a colour defined as a CSS variable (\`surface: 'var(--brand-surface)'\`) generates nothing. Then define the colour in a form that takes an opacity (\`rgb(var(--brand-surface-rgb) / <alpha-value>)\`) or drop the modifier, rebuild and check again.`,
-        classes,
+        message: `${classes.length} Tailwind colour class(es) in this file produced no CSS: ${shownList(classes)}. The built stylesheet ${shownPath(tailwind.path)} has no rule for them, so the colour each was meant to set is NOT applied, and contrast (1.4.3, 1.4.11) for that element and the text inside it may have been assessed against the wrong colour; a clean result says nothing about it. Either the stylesheet is older than this file (rebuild, for example \`npm run build\`, and check again), or Tailwind could not generate the class: an opacity modifier on a colour defined as a CSS variable (\`surface: 'var(--brand-surface)'\`) generates nothing. Then define the colour in a form that takes an opacity (\`rgb(var(--brand-surface-rgb) / <alpha-value>)\`) or drop the modifier, rebuild and check again.`,
+        classes: shownData(classes),
         built: tailwind.path
       });
     }
@@ -654,7 +673,7 @@ function cssWarnings({ resolved = [], unresolved = [], refused = [], tailwind, m
   if (modules.length > 0) {
     warnings.push({
       code: "css_module_classes_hashed",
-      message: `${modules.length} CSS Module file(s) were read (${modules.join(", ")}), but the build hashes their class names \u2014 the selectors in the stylesheet will not match the class names in the component source. Contrast findings from these styles may be incomplete or missing entirely. To check them properly, assess the BUILT markup and css instead.`,
+      message: `${modules.length} CSS Module file(s) were read (${shownList(modules, { show: shownPath })}), but the build hashes their class names \u2014 the selectors in the stylesheet will not match the class names in the component source. Contrast findings from these styles may be incomplete or missing entirely. To check them properly, assess the BUILT markup and css instead.`,
       stylesheets: modules
     });
   }

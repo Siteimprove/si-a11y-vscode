@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.8.55 — 2026-12-09
+
+Engine 1.1.46 bundled.
+
+- Engine: hardening from a security assessment (M12). Text taken from the checked project
+  (a link target, an import, a file name, a long id) is shown on one line, capped and quoted.
+- Engine: the tools open a file from disk only when it is markup or a component; any other
+  path is refused by name and not read.
+- Engine: a very long run of spaces, a nested-quantifier `re:` entry in `.a11yignore` and a
+  very deep document no longer stall or crash a check; each is refused or assessed with a
+  named reason.
+- Engine: `--` ends the command line's options and an unknown option is refused by name; a
+  file whose name starts with a dash is checked as a file.
+- Engine: usage statistics cannot be switched on or pointed anywhere from the environment
+  or a configuration file. They stay off in this build.
+- Engine: `.a11y-local.json` and `.a11yignore` are looked up from the checked file to its
+  repository's root and no further, and never in the home directory.
+
 ## 1.8.54 — 2026-12-09
 
 Engine 1.1.45 bundled.

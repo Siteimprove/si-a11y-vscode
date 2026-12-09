@@ -11,7 +11,10 @@ import {
   hasAttr,
   parentOf,
   resolveElement
-} from "./engine-A3J6WP2W.js";
+} from "./engine-4APW4FE3.js";
+import {
+  VALUE_MAX
+} from "./engine-IRQHBFB6.js";
 import {
   BRANCH_ATTR,
   COMPONENT_ATTR,
@@ -32,16 +35,26 @@ function countMatches(root, predicate) {
 }
 function step(el, document) {
   const id = attr(el, "id");
-  if (id !== null && id.trim() !== "" && !/\s/.test(id)) return { sel: `#${CSS_escape(id)}`, unique: true };
-  const cls = uniqueClassOf(el, document);
+  if (id !== null && id.trim() !== "" && !/\s/.test(id) && nameable(id, VALUE_MAX)) return { sel: `#${CSS_escape(id)}`, unique: true };
+  const nameOk = nameable(el.name, NAME_MAX);
+  const cls = nameOk ? uniqueClassOf(el, document) : void 0;
   if (cls !== void 0) return { sel: `${el.name}.${CSS_escape(cls)}`, unique: true };
-  const name = el.name;
   const parent = parentOf(el);
+  if (!nameOk) {
+    if (parent === void 0) return { sel: "*", unique: false };
+    return { sel: `*:nth-child(${elementChildren(parent).findIndex((s) => s === el) + 1})`, unique: false };
+  }
+  const name = el.name;
   if (parent === void 0) return { sel: name, unique: false };
   const siblings = elementChildren(parent).filter((s) => s.name === name);
   if (siblings.length <= 1) return { sel: name, unique: false };
   const index = siblings.findIndex((s) => s === el);
   return { sel: `${name}:nth-of-type(${index + 1})`, unique: false };
+}
+var NAME_MAX = 64;
+var UNSHOWABLE = /[\u0000-\u001F\u007F-\u009F\u200B\u2028\u2029\u202A-\u202E\u2066-\u2069\uFEFF]/;
+function nameable(token, max) {
+  return token.length <= max && !UNSHOWABLE.test(token);
 }
 function CSS_escape(value) {
   return String(value).replace(/([^a-zA-Z0-9_\u00A0-\uFFFF-])/g, "\\$1");
@@ -50,6 +63,7 @@ function uniqueClassOf(el, document) {
   const className = attr(el, "class");
   if (className === null || document === void 0) return void 0;
   for (const cls of className.trim().split(/\s+/).filter(Boolean)) {
+    if (!nameable(cls, VALUE_MAX)) continue;
     const count = countMatches(document, (c) => {
       const v = attr(c, "class");
       return v !== null && v.trim().split(/\s+/).includes(cls);
@@ -82,8 +96,32 @@ function markupFor(node, limit = 240) {
   } catch {
     return "";
   }
-  const oneLine = html.replace(/\s*\n\s*/g, " ").trim();
-  return oneLine.length > limit ? `${oneLine.slice(0, limit)}\u2026` : oneLine;
+  return snippet(html, limit);
+}
+var SPACE = /\s/;
+function snippet(html, limit = 240) {
+  const n = html.length;
+  let i = 0;
+  while (i < n && SPACE.test(html[i])) i++;
+  let out = "";
+  while (i < n) {
+    if (!SPACE.test(html[i])) {
+      if (out.length >= limit) return `${out.slice(0, limit)}\u2026`;
+      out += html[i];
+      i++;
+      continue;
+    }
+    let j = i;
+    let newline = false;
+    while (j < n && SPACE.test(html[j])) {
+      if (html[j] === "\n") newline = true;
+      j++;
+    }
+    if (j === n) break;
+    out += newline ? " " : html.slice(i, Math.min(j, i + limit + 1));
+    i = j;
+  }
+  return out.length > limit ? `${out.slice(0, limit)}\u2026` : out;
 }
 
 // src/findings.js

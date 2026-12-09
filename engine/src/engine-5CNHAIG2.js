@@ -7,7 +7,7 @@ import {
 } from "./engine-BLBDJOHM.js";
 import {
   projectRootFor
-} from "./engine-C4RFJYSI.js";
+} from "./engine-24LBYBHY.js";
 import {
   parse
 } from "./engine-AJX6UXP2.js";
@@ -16,7 +16,13 @@ import {
   dirInsideRoot,
   fileInsideRoot,
   insideRoot
-} from "./engine-O5JLHGAJ.js";
+} from "./engine-7HM4EPMZ.js";
+import {
+  CLAUSE_MAX,
+  oneLine,
+  shown,
+  shownPath
+} from "./engine-IRQHBFB6.js";
 
 // src/related.js
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -94,7 +100,7 @@ function triggerKind(file, rootDir) {
   if (never !== null) return { kind: "never", reason: never };
   if (STYLESHEET_EXTENSIONS.has(ext)) return { kind: "stylesheet", reason: "a stylesheet changes the verdicts of the markup that links it" };
   if (SCRIPT_OR_DATA_EXTENSIONS.has(ext)) return { kind: "script", reason: "a script or data file changes the verdicts only of the markup that imports it" };
-  return { kind: "other", reason: `not a front-end file (${ext || "no extension"})` };
+  return { kind: "other", reason: `not a front-end file (${ext ? shown(ext) : "no extension"})` };
 }
 var IMPORT_SPEC = /\bimport\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/g;
 var DYNAMIC_IMPORT_SPEC = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -164,7 +170,8 @@ function referencedFiles(text, filePath, rootDir, refused) {
   };
   const src = String(text ?? "");
   if (/\.html?$/i.test(filePath)) {
-    const walk = (node) => {
+    const stack = [parse(src)];
+    for (let node = stack.pop(); node !== void 0; node = stack.pop()) {
       if (node.nodeName === "link") {
         const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value]));
         const rel = (attrs.rel ?? "").toLowerCase().split(/\s+/);
@@ -173,9 +180,9 @@ function referencedFiles(text, filePath, rootDir, refused) {
         const srcAttr = node.attrs.find((a) => a.name === "src");
         if (srcAttr?.value) add(srcAttr.value);
       }
-      for (const child of "childNodes" in node ? node.childNodes : []) walk(child);
-    };
-    walk(parse(src));
+      const children = "childNodes" in node ? node.childNodes : [];
+      for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+    }
     for (const p of angularReferences(filePath, rootDir, refused)) out.add(p);
     return [...out];
   }
@@ -246,9 +253,9 @@ function markupReferencing(changedPath, candidates, rootDir, { within = rootDir,
 }
 function refusedClause(refused) {
   if (refused.length === 0) return "";
-  const shown = refused.slice(0, 3).map((r) => `${r.what} (from ${basename(r.from)}: ${r.why})`);
+  const shown2 = refused.slice(0, 3).map((r) => `${shownPath(r.what)} (from ${shownPath(basename(r.from))}: ${oneLine(r.why, CLAUSE_MAX)})`);
   const more = refused.length > 3 ? `, and ${refused.length - 3} more` : "";
-  return `; ${refused.length} path(s) outside the project ignored: ${shown.join(", ")}${more}`;
+  return `; ${refused.length} path(s) outside the project ignored: ${shown2.join(", ")}${more}`;
 }
 function relatedMarkup(changedFile, options = {}) {
   const file = cleanAbsolute(changedFile);
@@ -257,7 +264,7 @@ function relatedMarkup(changedFile, options = {}) {
   }
   const rootDir = cleanAbsolute(options.rootDir) ?? void 0;
   const { kind, reason } = triggerKind(file, rootDir);
-  const name = basename(file);
+  const name = shownPath(basename(file));
   if (kind === "markup") return { kind, files: [file], how: "markup is checked directly" };
   if (kind === "never" || kind === "other") return { kind, files: [], how: `${name} \u2014 ${reason}; nothing re-checked` };
   const dir = dirname(file);
