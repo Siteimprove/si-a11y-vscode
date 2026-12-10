@@ -1,6 +1,6 @@
 {
   "name": "@siteimprove/si-a11y",
-  "version": "1.1.48",
+  "version": "1.1.49",
   "description": "Local WCAG 2.2 A/AA engine for HTML, CSS and framework components (JSX/TSX, Vue, Angular, Svelte). The code being checked never leaves the machine (PRIVACY.md). Superset of @siteimprove/a11y-local.",
   "license": "MIT",
   "type": "module",
@@ -35,7 +35,7 @@
     "note": "Generated from packages/si-a11y. Change the source and run `npm run bundle`; never edit these files by hand.",
     "lockfile": {
       "path": "packages/si-a11y/package-lock.json",
-      "sha256": "91d6c37c8763c8e63a34e6be5ca52d7829760310e559c0ff42e2d3d00d69152a"
+      "sha256": "a8d9bb6362ad3b2efc7342572e7c2456e328b5341b23361d73e12bf088a0a352"
     },
     "dependencies": {
       "node_modules/@babel/parser": {

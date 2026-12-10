@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.58 — 2026-12-10
+
+Engine 1.1.49 bundled.
+
+- The extension has an icon and keywords for its listing. No change to how anything is checked.
+
 ## 1.8.57 — 2026-12-10
 
 Engine 1.1.48 bundled.

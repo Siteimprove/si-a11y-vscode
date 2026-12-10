@@ -13,8 +13,22 @@
     "email": "a11ysupport@siteimprove.com"
   },
   "publisher": "siteimprove",
-  "version": "1.8.57",
+  "version": "1.8.58",
   "license": "MIT",
+  "icon": "icon.png",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "wcag",
+    "wcag22",
+    "aria",
+    "copilot",
+    "mcp",
+    "react",
+    "vue",
+    "svelte",
+    "siteimprove"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "typecheck": "tsc -p tsconfig.json"
