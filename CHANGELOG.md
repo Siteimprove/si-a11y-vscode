@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.59 — 2026-12-10
+
+Engine 1.1.50 bundled.
+
+- The README's install section says where to download the VSIX: the top level of the
+  repository. No change to how anything is checked.
+
 ## 1.8.58 — 2026-12-10
 
 Engine 1.1.49 bundled.

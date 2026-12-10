@@ -127,10 +127,9 @@ the si-a11y output channel. The log never leaves the machine.
 
 ## Install
 
-From the Extensions view, search for **Siteimprove Accessibility (si-a11y)** and install it.
-Or download `si-a11y-<version>.vsix` from
-<https://github.com/Siteimprove/si-a11y-vscode/releases>, then either
-Extensions view → `…` → **Install from VSIX…**, or:
+Download `si-a11y-<version>.vsix` from the top level of
+<https://github.com/Siteimprove/si-a11y-vscode> (open the file and choose **Download raw
+file**), then either Extensions view → `…` → **Install from VSIX…**, or:
 
 ```
 code --install-extension si-a11y-<version>.vsix
