@@ -1,0 +1,23 @@
+.vscode/**
+.gitignore
+test-fixtures/**
+**/*.py
+**/.DS_Store
+test/**
+
+# The workflow the extension's own repository runs (M14). vsce's default ignore names
+# .github and still packaged .github/workflows/ci.yml, so the folder's files are named here.
+.github/**
+
+# engine/ is the bundle scripts/repack.mjs writes:
+# a few dozen files, all of which ship, so the installed extension's engine/ equals
+# the committed one. Until 1.8.25 it was an installed node_modules tree and this
+# file pruned its declarations, source maps and the dependencies' own tests.
+
+# Stage E: the extension is type-checked with tsc as typed
+# JavaScript. typescript, @types/vscode and @types/node are devDependencies, so vsce
+# leaves them out on its own (it packages `dependencies` only); the tsconfig, the
+# lockfile and the devDependency tree are named here so the VSIX file count cannot move.
+tsconfig.json
+package-lock.json
+node_modules/**

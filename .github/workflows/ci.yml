@@ -1,0 +1,125 @@
+# CI for the si-a11y VS Code extension in its own repository (punch list M14).
+#
+# This repository is a copy of the folder si-a11y-vscode/ of the repository the
+# extension is developed in, where the engine's source, its 800 unit tests, the shared
+# case library and the release checks run on every pull request. Until this file
+# existed nothing ran here: a copy pushed by hand from a branch that had not reached
+# that repository's main was served with no automated test behind it.
+#
+# The gates below are the ones that can run on the shipped files alone, under the same
+# names and on the same three Node lines as that repository's gates. The engine's own
+# unit tests need its source and stay there; the bundled engine is exercised here
+# through the extension's tests and the fixture step.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: "All gates on Node ${{ matrix.node }} (${{ matrix.role }})"
+    runs-on: ubuntu-latest
+    # A test that hangs fails by name after --test-timeout; this is the backstop
+    # for a hang outside a test.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - node: 22
+            role: oldest supported, engines.node >= 22
+          - node: 24
+            role: current LTS
+          - node: 26
+            role: newest tested
+    env:
+      # --test-force-exit can drop a test file's last results when stdout is a pipe
+      # (nodejs/node#64833), and the run stays green with a smaller total. The preload
+      # makes stdout blocking and throws where it cannot.
+      BLOCKING_STDOUT: 'data:text/javascript,import{fstatSync}from"node:fs";const s=fstatSync(1);if(s.isSocket()||s.isFIFO()){if(process.stdout._handle.setBlocking(true)!==0)throw new Error("stdout could not be made blocking")}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: "VS Code extension: unit tests pass"
+        run: node --test --test-timeout=60000 --test-force-exit --import="$BLOCKING_STDOUT" test/*.test.js
+
+      # The extension is typed JavaScript under checkJs and strict, and reads the
+      # engine's --json report through the bundled engine's own declarations.
+      - name: "VS Code extension: type check passes (tsc --noEmit)"
+        run: |
+          npm ci
+          npm run typecheck
+
+      # A syntax error in an entry point fails silently inside the host: VS Code
+      # logs it to a hidden channel.
+      - name: "VS Code extension: every entry point parses"
+        run: |
+          node --check extension.js
+          node --check mcp-log-proxy.js
+
+      # The engine runs on the developer's own Node. A bundle that does not load on
+      # one of the three lines would otherwise be found by a user.
+      - name: "Engine: the bundled engine assesses the fixture and reports its failures"
+        run: |
+          node engine/bin/cli.js check "$PWD/test-fixtures/bad.html" --json > "$RUNNER_TEMP/report.json"
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const e = require("./engine/package.json").version;
+            if (r.summary.assessedFiles !== 1 || r.summary.failed < 1) {
+              console.error("engine " + e + ": expected 1 assessed file with failures, got " + JSON.stringify(r.summary));
+              process.exit(1);
+            }
+            console.log("engine " + e + ": 1 file assessed, " + r.summary.failed + " failure(s) reported");
+          ' "$RUNNER_TEMP/report.json"
+
+      # One VSIX, named for the manifest's version, with the CHANGELOG's first
+      # section for that version: a copy pushed with last release's VSIX fails here.
+      - name: "Release: the manifest, the CHANGELOG and the VSIX carry one version"
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          ls ./*.vsix
+          [ "$(ls ./*.vsix)" = "./si-a11y-$v.vsix" ] || { echo "::error::expected exactly si-a11y-$v.vsix"; exit 1; }
+          grep -m1 '^## ' CHANGELOG.md | grep -q "^## $v " || { echo "::error::CHANGELOG.md does not start with $v"; exit 1; }
+
+      # The VSIX is what a user installs; the tests above ran on the tree. Every
+      # file in the VSIX is this tree's file, byte for byte (vsce rewrites the links
+      # in the README and the CHANGELOG, so those two are not compared).
+      - name: "Release: the VSIX holds this tree's files"
+        run: |
+          unzip -q ./*.vsix -d "$RUNNER_TEMP/vsix"
+          cd "$RUNNER_TEMP/vsix/extension"
+          n=0
+          while IFS= read -r f; do
+            case "$f" in
+              ./readme.md | ./changelog.md) continue ;;
+              ./LICENSE.txt) t=LICENSE ;;
+              *) t=$f ;;
+            esac
+            cmp "$f" "$GITHUB_WORKSPACE/$t" || exit 1
+            n=$((n + 1))
+          done < <(find . -type f)
+          echo "$n files in the VSIX equal the tree's"
+          [ "$n" -ge 50 ]
+
+      # A hook once carried a developer's home directory and failed silently. The
+      # one test that needs a fictional path is excluded by name.
+      # The pattern is written in two halves so this file does not match the same
+      # check in the repository the wrapper is developed in.
+      - name: "Hygiene: no machine-specific path in tracked source"
+        run: |
+          if git grep -n "/Use""rs/" -- ':!*.txt' ':!*.md' ':!test/instructions.test.js' ':!.github/workflows/*'; then
+            echo "::error::a tracked source file contains a machine-specific home path"
+            exit 1
+          fi

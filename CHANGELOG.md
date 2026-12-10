@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.60 — 2026-12-10
+
+Engine 1.1.51 bundled.
+
+- The extension's own repository now runs automated tests on every push: the unit tests, the type check, the bundled engine on a fixture and a check that the VSIX holds the repository's files, on Node 22, 24 and 26 (M14). No change to the extension's behaviour or to the engine's checks.
+
 ## 1.8.59 — 2026-12-10
 
 Engine 1.1.50 bundled.
