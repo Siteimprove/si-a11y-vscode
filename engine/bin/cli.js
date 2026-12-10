@@ -12,7 +12,7 @@ import {
   assessComponent,
   isFrameworkFile,
   templateSyntaxNotes
-} from "../src/engine-7PHSIPUL.js";
+} from "../src/engine-2BHNI3KY.js";
 import {
   CONFIG_FILE,
   IGNORE_FILE,

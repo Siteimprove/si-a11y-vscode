@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.57 — 2026-12-10
+
+Engine 1.1.48 bundled.
+
+- Engine: text coloured with a hex value that has an alpha channel, such as Tailwind's built
+  `text-white/45`, is now assessed at the opacity a browser reports. Text at 4.49:1 was
+  passing as 4.5:1 (M13).
+
 ## 1.8.56 — 2026-12-09
 
 Engine 1.1.47 bundled.

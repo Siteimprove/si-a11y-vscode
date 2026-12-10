@@ -15,7 +15,7 @@ import {
   patternFor,
   patternKeys,
   supportedFrameworks
-} from "../src/engine-7PHSIPUL.js";
+} from "../src/engine-2BHNI3KY.js";
 import {
   annotateEnforcement,
   firstRunNotice,

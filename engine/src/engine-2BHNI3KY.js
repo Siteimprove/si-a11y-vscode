@@ -6569,7 +6569,7 @@ function declarationsFromStyleAttribute(value, log) {
     const decls = [];
     root2.each((child) => {
       if (child.type === "decl") {
-        decls.push(h.declaration(child.prop, child.value, child.important === true));
+        decls.push(h.declaration(child.prop, hexAlphaAsComputed(child.value), child.important === true));
       } else {
         log.note("style-attribute-non-declaration", child.type);
       }
@@ -6580,11 +6580,22 @@ function declarationsFromStyleAttribute(value, log) {
     return [];
   }
 }
+function hexAlphaAsComputed(value) {
+  if (!value.includes("#") || /["']|url\(/i.test(value)) return value;
+  return value.replace(/(^|[\s,(])#([0-9a-fA-F]{8}|[0-9a-fA-F]{4})(?![0-9a-zA-Z_-])/g, (whole, lead, hex) => {
+    const full = hex.length === 4 ? hex.replace(/./g, "$&$&") : hex;
+    const [r, g, b, byte] = [0, 2, 4, 6].map((i) => parseInt(full.slice(i, i + 2), 16));
+    if (byte === 255) return whole;
+    let alpha = Math.round(byte / 255 * 100) / 100;
+    if (Math.round(alpha * 255) !== byte) alpha = Math.round(byte / 255 * 1e3) / 1e3;
+    return `${lead}rgb(${r} ${g} ${b} / ${alpha})`;
+  });
+}
 function declarationsOf(container) {
   const decls = [];
   container.each((child) => {
     if (child.type === "decl") {
-      decls.push(h.declaration(child.prop, child.value, child.important === true));
+      decls.push(h.declaration(child.prop, hexAlphaAsComputed(child.value), child.important === true));
     }
   });
   return decls;
