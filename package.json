@@ -12,8 +12,8 @@
     "url": "https://github.com/Siteimprove/si-a11y-vscode/issues",
     "email": "a11ysupport@siteimprove.com"
   },
-  "publisher": "siteimprove",
-  "version": "1.8.60",
+  "publisher": "si-a11y",
+  "version": "1.8.61",
   "license": "MIT",
   "icon": "icon.png",
   "keywords": [

@@ -1029,35 +1029,47 @@ function registerMcpProvider(context) {
 // superseded one on disk until it is fully quit (Reload Window is not enough), so
 // several si-a11y folders sit under ~/.vscode/extensions at once and nothing in a
 // folder's name says which one runs. Found in QA of 1.8.17 on 19 October 2026:
-// nine `siteimprove.si-a11y-<version>` folders beside the running one, none listed
+// nine `siteimprove.si-a11y-<version>` folders (the id then) beside the running one, none listed
 // in .obsolete, and Copilot, rule 8 in its context, answered "1.8.1, engine 1.1.1,
 // from the installed package.json files". A model's adherence to a steering
 // rule cannot be tested; what the extension can do is make the trap visible: one
 // `[superseded]` line in the activity log at every activation and one notification
 // per extension version. It deletes nothing: the folders are VS Code's.
-const SUPERSEDED_PREFIX = "siteimprove.si-a11y-";
+const SUPERSEDED_PREFIX = "si-a11y.si-a11y-";
+// The publisher id was `siteimprove` until 1.8.60 and is `si-a11y` from 1.8.61 (M15: the
+// Marketplace publisher was created under that id on 16 December 2026). VS Code keys an
+// extension on `<publisher>.<name>`, so a `siteimprove.si-a11y` that is still installed
+// is a second extension, not a superseded folder: it activates beside this one, checks
+// every save a second time and registers a second MCP server, and quitting VS Code does
+// not remove it. Only an uninstall does, so it is reported in its own words.
+const FORMER_PUBLISHER_PREFIX = "siteimprove.si-a11y-";
+const FORMER_EXTENSION_ID = "siteimprove.si-a11y";
 // globalState: the extension version the notice was last shown for.
 const SUPERSEDED_NOTICE_STATE_KEY = "si-a11y.supersededNoticeShown";
+const FORMER_PUBLISHER_NOTICE_STATE_KEY = "si-a11y.formerPublisherNoticeShown";
 
 /**
  * The versions of the other si-a11y extension folders beside this one, from their
  * names, in version order; or the reason the extensions folder could not be read.
- * Files and folders of other extensions are not counted; the running folder is
- * excluded by name, not by version, so a reinstall of the same version is not
- * reported as its own sibling.
+ * `versions` are folders of this extension id, `former` those of the id the extension
+ * had under its former publisher. Files and folders of other extensions are not
+ * counted; the running folder is excluded by name, not by version, so a reinstall of
+ * the same version is not reported as its own sibling.
  * @param {string} extensionPath
- * @returns {Promise<{ parent: string, versions: string[] } | { parent: string, error: string }>}
+ * @returns {Promise<{ parent: string, versions: string[], former: string[] } | { parent: string, error: string }>}
  */
 async function supersededFolders(extensionPath) {
   const parent = path.dirname(extensionPath);
   const own = path.basename(extensionPath);
   try {
     const entries = await fs.readdir(parent, { withFileTypes: true });
-    const versions = entries
-      .filter((e) => e.isDirectory() && e.name !== own && e.name.startsWith(SUPERSEDED_PREFIX))
-      .map((e) => e.name.slice(SUPERSEDED_PREFIX.length))
-      .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
-    return { parent, versions };
+    /** @param {string} prefix */
+    const under = (prefix) =>
+      entries
+        .filter((e) => e.isDirectory() && e.name !== own && e.name.startsWith(prefix))
+        .map((e) => e.name.slice(prefix.length))
+        .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+    return { parent, versions: under(SUPERSEDED_PREFIX), former: under(FORMER_PUBLISHER_PREFIX) };
   } catch (e) {
     return { parent, error: messageOf(e) };
   }
@@ -1076,6 +1088,7 @@ async function reportSupersededFolders(context) {
     logToFile(`[superseded] could not list the extensions folder ${found.parent}: ${found.error}`);
     return;
   }
+  await reportFormerPublisherFolders(context, version, found.parent, found.former);
   if (found.versions.length === 0) {
     logToFile(`[superseded] no other si-a11y extension folder beside the running ${version} in ${found.parent}`);
     return;
@@ -1099,6 +1112,32 @@ async function reportSupersededFolders(context) {
       "Quit VS Code fully (Reload Window is not enough) to let it clean them up; si-a11y deletes nothing.",
   );
   logToFile(`[superseded] notice shown for ${version}`);
+}
+
+/**
+ * Say that the extension under its former id is still installed (M15): one
+ * `[former-publisher]` line at every activation that finds it, one warning per
+ * extension version. Nothing is logged when there is none, and nothing is removed.
+ * @param {vscode.ExtensionContext} context
+ * @param {string} version
+ * @param {string} parent
+ * @param {string[]} former
+ */
+async function reportFormerPublisherFolders(context, version, parent, former) {
+  if (former.length === 0) return;
+  const list = former.join(", ");
+  logToFile(`[former-publisher] ${former.length} folder(s) of ${FORMER_EXTENSION_ID}, this extension's id until 1.8.60, beside the running ${version} in ${parent}: ${list} (VS Code treats it as a separate extension and runs both; uninstall ${FORMER_EXTENSION_ID}; nothing is deleted)`);
+  if (globalGet(context, FORMER_PUBLISHER_NOTICE_STATE_KEY) === version) {
+    logToFile(`[former-publisher] notice already shown for ${version}, not repeated`);
+    return;
+  }
+  await globalSet(context, FORMER_PUBLISHER_NOTICE_STATE_KEY, version);
+  vscode.window.showWarningMessage(
+    `si-a11y: this extension is also installed under its former id ${FORMER_EXTENSION_ID} (${list}). ` +
+      "VS Code treats that as a separate extension and runs both, so every save is checked twice. " +
+      `Uninstall ${FORMER_EXTENSION_ID} in the Extensions view; quitting VS Code does not remove it and si-a11y deletes nothing.`,
+  );
+  logToFile(`[former-publisher] notice shown for ${version}`);
 }
 
 const INSTRUCTIONS_REL = ".github/instructions/si-a11y-accessibility.instructions.md";
@@ -2600,6 +2639,7 @@ module.exports = {
     ENGINE_PATH_STATE_KEY,
     MCP_ENGINE_STATE_KEY,
     SUPERSEDED_NOTICE_STATE_KEY,
+    FORMER_PUBLISHER_NOTICE_STATE_KEY,
     supersededFolders,
     reportSupersededFolders,
     enginePaths,

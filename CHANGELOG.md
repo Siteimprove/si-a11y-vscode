@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.61 — 2026-12-16
+
+Engine 1.1.52 bundled.
+
+- The extension's publisher id is now `si-a11y`, so its full id is `si-a11y.si-a11y` (M15). It was `siteimprove.si-a11y` until 1.8.60. VS Code treats the two ids as different extensions: if you installed an earlier build, uninstall `siteimprove.si-a11y` in the Extensions view (or `code --uninstall-extension siteimprove.si-a11y`), or both will run and every save is checked twice.
+- When the earlier id is still installed, the extension says so: a `[former-publisher]` line in the activity log at every activation and one warning per extension version. It deletes nothing.
+- No change to the engine's checks.
+
 ## 1.8.60 — 2026-12-10
 
 Engine 1.1.51 bundled.
